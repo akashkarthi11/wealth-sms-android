@@ -125,6 +125,53 @@ final class Sender {
         }
     }
 
+    // Asks Wealth which banks this phone's owner has there. Returns the names, or null with the reason in error[0].
+    static List<String> fetchBanks(Context context, String[] error) {
+        String server = Config.server(context);
+        String token = Config.token(context);
+        if (server.isEmpty() || token.isEmpty()) {
+            error[0] = "This phone is not linked.";
+            return null;
+        }
+        HttpURLConnection connection = null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("token", token);
+            byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+            connection = (HttpURLConnection) new URL(server + "/api/sms-ingest/banks").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setFixedLengthStreamingMode(data.length);
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(data);
+            }
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String text = stream == null ? "" : read(stream);
+            JSONObject json = text.isEmpty() ? new JSONObject() : new JSONObject(text);
+            if (code == 200 && json.optBoolean("ok")) {
+                JSONArray array = json.optJSONArray("banks");
+                List<String> banks = new ArrayList<>();
+                for (int i = 0; array != null && i < array.length(); i++) {
+                    banks.add(array.getString(i));
+                }
+                return banks;
+            }
+            error[0] = json.optString("error", "Wealth answered with error " + code + ".");
+            return null;
+        } catch (Exception e) {
+            error[0] = "Could not reach Wealth.";
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
     private static String read(InputStream stream) throws java.io.IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] buffer = new byte[2048];

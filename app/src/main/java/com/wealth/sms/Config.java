@@ -3,7 +3,15 @@ package com.wealth.sms;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 // What the app keeps on the phone: the Wealth address, this phone's secret token, which bank names to read, and the last result shown on the screen.
 final class Config {
@@ -45,6 +53,66 @@ final class Config {
 
     static void setBanks(Context context, String banks) {
         prefs(context).edit().putString("banks", banks).apply();
+    }
+
+    // The banks the owner has in Wealth, as last fetched (names only).
+    static List<String> wealthBanks(Context context) {
+        List<String> list = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(prefs(context).getString("wealthBanks", "[]"));
+            for (int i = 0; i < array.length(); i++) {
+                list.add(array.getString(i));
+            }
+        } catch (JSONException e) {
+            list.clear();
+        }
+        return list;
+    }
+
+    static void setWealthBanks(Context context, List<String> banks) {
+        prefs(context).edit().putString("wealthBanks", new JSONArray(banks).toString()).apply();
+    }
+
+    // Which SMS sender name(s) to read for each Wealth bank, as the user decided; a bank not decided yet gets a guess from its name.
+    static String sender(Context context, String bank) {
+        try {
+            JSONObject map = new JSONObject(prefs(context).getString("senders", "{}"));
+            if (map.has(bank)) {
+                return map.getString(bank);
+            }
+        } catch (JSONException e) {
+            // fall through to the guess
+        }
+        return guessSender(bank);
+    }
+
+    // Saves the sender names per bank and makes the read filter from them (every name, once). Returns the filter.
+    static String setSenders(Context context, Map<String, String> senders) {
+        JSONObject map = new JSONObject();
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        try {
+            for (Map.Entry<String, String> entry : senders.entrySet()) {
+                String value = entry.getValue() == null ? "" : entry.getValue().trim();
+                map.put(entry.getKey(), value);
+                for (String part : value.split(",")) {
+                    String name = part.trim().toUpperCase(Locale.ROOT);
+                    if (!name.isEmpty()) {
+                        names.add(name);
+                    }
+                }
+            }
+        } catch (JSONException e) {
+            return banks(context);
+        }
+        String filter = String.join(",", names);
+        prefs(context).edit().putString("senders", map.toString()).putString("banks", filter).apply();
+        return filter;
+    }
+
+    // "HDFC Bank" -> "HDFC", "Slice" -> "SLICE": the first word, which is what most bank sender ids contain.
+    static String guessSender(String bank) {
+        String first = bank == null ? "" : bank.trim().split("[\\s,./-]+")[0];
+        return first.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
     }
 
     static String last(Context context) {

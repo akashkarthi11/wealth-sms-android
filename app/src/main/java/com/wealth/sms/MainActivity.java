@@ -14,7 +14,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // The one screen: paste the link code from Wealth (Connections > SMS), allow SMS access, and see what was last sent. Nothing here shows or stores the SMS text.
 public class MainActivity extends Activity {
@@ -26,6 +28,14 @@ public class MainActivity extends Activity {
     private TextView last;
     private EditText code;
     private EditText banks;
+    private TextView banksLabel;
+    private Button saveBanks;
+    private TextView bankTitle;
+    private TextView bankHint;
+    private LinearLayout bankRows;
+    private Button saveSenders;
+    private Button refreshBanks;
+    private final Map<String, EditText> senderFields = new LinkedHashMap<>();
     private Button connect;
     private Button sendRecent;
     private Button disconnect;
@@ -54,15 +64,30 @@ public class MainActivity extends Activity {
         connect.setOnClickListener(v -> connectNow());
         root.addView(connect);
 
-        root.addView(text("Bank names to read (comma separated)", 13, false));
+        bankTitle = text("Banks in Wealth", 16, true);
+        root.addView(bankTitle);
+        bankHint = text("For each bank decide the SMS sender name to read (the part of the sender id, for example HDFCBK sends as HDFC). Several names: separate with commas.", 13, false);
+        root.addView(bankHint);
+        bankRows = new LinearLayout(this);
+        bankRows.setOrientation(LinearLayout.VERTICAL);
+        root.addView(bankRows);
+        saveSenders = button("Save sender names");
+        saveSenders.setOnClickListener(v -> saveSendersNow());
+        root.addView(saveSenders);
+        refreshBanks = button("Refresh banks from Wealth");
+        refreshBanks.setOnClickListener(v -> fetchBanksNow());
+        root.addView(refreshBanks);
+
+        banksLabel = text("Sender names to read (comma separated)", 13, false);
+        root.addView(banksLabel);
         banks = new EditText(this);
         banks.setSingleLine(true);
         banks.setText(Config.banks(this));
         root.addView(banks);
-        Button saveBanks = button("Save bank names");
+        saveBanks = button("Save sender names");
         saveBanks.setOnClickListener(v -> {
             Config.setBanks(this, banks.getText().toString().trim());
-            refresh("Bank names saved.");
+            refresh("Sender names saved.");
         });
         root.addView(saveBanks);
 
@@ -108,6 +133,7 @@ public class MainActivity extends Activity {
         }
         Config.link(this, parsed[0], parsed[1]);
         requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }, PERMISSION_CODE);
+        fetchBanksNow();
         refresh("Linked. Allow SMS access when asked.");
     }
 
@@ -127,6 +153,62 @@ public class MainActivity extends Activity {
         code.setText("");
         requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }, PERMISSION_CODE);
         refresh("Linked. Allow SMS access when asked.");
+        fetchBanksNow();
+    }
+
+    // Asks Wealth for the owner's banks and shows one row per bank. Without any bank the plain sender list stays in use.
+    private void fetchBanksNow() {
+        if (!Config.linked(this)) {
+            return;
+        }
+        refreshBanks.setEnabled(false);
+        new Thread(() -> {
+            String[] error = new String[1];
+            List<String> fetched = Sender.fetchBanks(this, error);
+            runOnUiThread(() -> {
+                refreshBanks.setEnabled(true);
+                if (fetched == null) {
+                    refresh("Banks could not be read from Wealth: " + error[0]);
+                    return;
+                }
+                Config.setWealthBanks(this, fetched);
+                if (!fetched.isEmpty() && Config.banks(this).equals(Config.DEFAULT_BANKS)) {
+                    // First time: start the filter from the guessed sender names, so bank SMS are read right away.
+                    Map<String, String> guessed = new LinkedHashMap<>();
+                    for (String bank : fetched) {
+                        guessed.put(bank, Config.sender(this, bank));
+                    }
+                    Config.setSenders(this, guessed);
+                }
+                showBankRows();
+                refresh(fetched.isEmpty() ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.size() + " banks read from Wealth.");
+            });
+        }).start();
+    }
+
+    private void showBankRows() {
+        bankRows.removeAllViews();
+        senderFields.clear();
+        for (String bank : Config.wealthBanks(this)) {
+            bankRows.addView(text(bank, 14, true));
+            EditText field = new EditText(this);
+            field.setSingleLine(true);
+            field.setHint("SMS sender name");
+            field.setText(Config.sender(this, bank));
+            bankRows.addView(field);
+            senderFields.put(bank, field);
+        }
+        banks.setText(Config.banks(this));
+    }
+
+    private void saveSendersNow() {
+        Map<String, String> senders = new LinkedHashMap<>();
+        for (Map.Entry<String, EditText> entry : senderFields.entrySet()) {
+            senders.put(entry.getKey(), entry.getValue().getText().toString());
+        }
+        String filter = Config.setSenders(this, senders);
+        banks.setText(filter);
+        refresh(filter.isEmpty() ? "No sender names: nothing will be read until you set one." : "Reading SMS from: " + filter);
     }
 
     @Override
@@ -188,6 +270,17 @@ public class MainActivity extends Activity {
         code.setVisibility(linked ? View.GONE : View.VISIBLE);
         sendRecent.setVisibility(linked ? View.VISIBLE : View.GONE);
         disconnect.setVisibility(linked ? View.VISIBLE : View.GONE);
+        // Per-bank rows when Wealth gave banks; otherwise the plain sender list.
+        boolean rows = linked && !Config.wealthBanks(this).isEmpty();
+        int rowsShown = rows ? View.VISIBLE : View.GONE;
+        bankTitle.setVisibility(linked ? View.VISIBLE : View.GONE);
+        bankHint.setVisibility(rowsShown);
+        bankRows.setVisibility(rowsShown);
+        saveSenders.setVisibility(rowsShown);
+        refreshBanks.setVisibility(linked ? View.VISIBLE : View.GONE);
+        banksLabel.setVisibility(rows ? View.GONE : View.VISIBLE);
+        banks.setVisibility(rows ? View.GONE : View.VISIBLE);
+        saveBanks.setVisibility(rows ? View.GONE : View.VISIBLE);
         if (message != null) {
             Config.setLast(this, message);
         }
