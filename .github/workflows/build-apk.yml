@@ -1,0 +1,42 @@
+name: Build APK
+
+# Builds the Wealth SMS app on GitHub's servers (the Android tools cannot be downloaded on the developer's PC).
+# Every build is kept two ways: as the run's Artifact (wealth-sms-apk) and as the file wealth-sms.apk in the release "latest", so it has one fixed download address:
+#   https://github.com/<owner>/<repo>/releases/download/latest/wealth-sms.apk
+# (a release file can be downloaded without signing in only when the repository is public). The APK is signed with a debug key: fine for your own phone, not for the Play Store.
+on:
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build the debug APK
+        run: gradle assembleDebug --no-daemon
+      - name: Name the file
+        run: cp app/build/outputs/apk/debug/app-debug.apk wealth-sms.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wealth-sms-apk
+          path: wealth-sms.apk
+      - name: Keep it in the release "latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Wealth SMS (latest build)
+          body: The newest build of the Wealth SMS app. Download wealth-sms.apk on your Android phone and open it to install.
+          files: wealth-sms.apk
+          prerelease: true

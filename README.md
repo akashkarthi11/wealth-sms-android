@@ -1,1 +1,33 @@
-# wealth-sms-android
+# Wealth SMS (Android)
+
+A small app that sends your **bank SMS** to Wealth, so they are read into transactions like Gmail alerts.
+
+- Reads only SMS whose sender name holds one of the bank names you set (default `HDFC,SLICE`).
+- Sends them to `<your Wealth address>/api/sms-ingest/push` with this phone's own secret token. The token comes from **Wealth > Connections > SMS (phone app) > Connect a phone** (shown once). Wealth keeps only its hash.
+- The SMS text is never stored by the app (only a short queue of messages that could not be sent yet) or by Wealth.
+- No outside libraries: plain Android SDK, Java 17, minSdk 24.
+
+## Use
+
+1. Install the APK on your Android phone (allow "install unknown apps" for your browser or file manager).
+2. In Wealth open **Connections > SMS (phone app)**, tap **Connect a phone**, copy the link (or open it on the phone and tap Open in the Wealth SMS app).
+3. Open the app, paste the code, tap **Connect**, allow SMS access.
+4. Optional: **Send the last 30 days of bank SMS**. Wealth skips any it already has.
+
+To stop: tap **Disconnect** in Wealth (the code stops working at once) and in the app.
+
+If you open Wealth as `localhost` on the PC, the phone cannot reach it. Open Wealth by the PC's address (for example `http://192.168.1.20:3000`) before you tap Connect a phone, so the link code holds an address the phone can reach.
+
+## Build
+
+The Android tools are not downloadable from the developer's PC, so GitHub builds it: `.github/workflows/build-apk.yml` runs `gradle assembleDebug` and uploads `app-debug.apk` as the run's artifact.
+With Android Studio (or the Android SDK and Gradle 8.7) you can also run `gradle assembleDebug` yourself.
+
+## Limits
+
+- Android only (iPhone does not let apps read SMS).
+- Debug-signed: fine for your own phone, not for the Play Store (Google restricts the SMS permission for store apps).
+- Some phones stop apps in the background to save battery. If SMS stop arriving, allow the app to run without battery limits, or tap **Send the last 30 days** to catch up.
+
+## Direct download from Wealth
+The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_URL` on the Wealth UI server to that file's address (`https://github.com/<owner>/wealth-sms-android/releases/download/latest/wealth-sms.apk`, public repository) and the Install button on Connections > SMS downloads it straight to the phone. The phone then asks to allow installs from the browser once and shows its own Install prompt. Or copy `wealth-sms.apk` into `wealth-ui-dev/public/downloads/` and Wealth serves it itself.
