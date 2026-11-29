@@ -2,6 +2,7 @@ package com.wealth.sms;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.Bundle;
@@ -106,11 +107,46 @@ public class MainActivity extends Activity {
         last.setPadding(0, dp(16), 0, 0);
         root.addView(last);
 
+        TextView about = text("Wealth SMS " + BuildConfig.VERSION_NAME + " · Reads only SMS from the bank names you choose; the text is never stored. Privacy policy: " + privacyUrl(), 12, false);
+        about.setPadding(0, dp(24), 0, 0);
+        root.addView(about);
+
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
         refresh(null);
-        handleLink(getIntent());
+        if (Config.consented(this)) {
+            handleLink(getIntent());
+        } else {
+            askConsent(getIntent());
+        }
+    }
+
+    // First run: say what the app does and ask to go on before any permission is requested. Declining closes the app.
+    private void askConsent(android.content.Intent pending) {
+        new AlertDialog.Builder(this)
+                .setTitle("Before you start")
+                .setMessage("Wealth SMS reads SMS on this phone only from the bank names you choose, and sends each bank SMS to your own Wealth, where it becomes a transaction.\n\n"
+                        + "The SMS text is not stored by the app or by Wealth. Nothing is shared with anyone else. You can disconnect at any time.\n\n"
+                        + "Privacy policy: " + privacyUrl())
+                .setCancelable(false)
+                .setPositiveButton("I agree", (dialog, which) -> {
+                    Config.setConsented(this);
+                    handleLink(pending);
+                })
+                .setNegativeButton("Not now", (dialog, which) -> finish())
+                .show();
+    }
+
+    private String privacyUrl() {
+        String server = Config.server(this);
+        return (server.isEmpty() ? "https://wealthapp-pro.vercel.app" : server) + "/privacy";
+    }
+
+    private void askReceive() {
+        if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, PERMISSION_CODE);
+        }
     }
 
     @Override
@@ -132,7 +168,7 @@ public class MainActivity extends Activity {
             return;
         }
         Config.link(this, parsed[0], parsed[1]);
-        requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }, PERMISSION_CODE);
+        askReceive();
         fetchBanksNow();
         refresh("Linked. Allow SMS access when asked.");
     }
@@ -151,7 +187,7 @@ public class MainActivity extends Activity {
         }
         Config.link(this, parsed[0], parsed[1]);
         code.setText("");
-        requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }, PERMISSION_CODE);
+        askReceive();
         refresh("Linked. Allow SMS access when asked.");
         fetchBanksNow();
     }
@@ -214,12 +250,21 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        refresh(hasSmsAccess() ? "SMS access allowed. New bank SMS will be sent as they arrive." : "SMS access was not allowed, so nothing can be read.");
+        boolean readAsked = permissions.length > 0 && Manifest.permission.READ_SMS.equals(permissions[0]);
+        if (readAsked) {
+            refresh(hasReadAccess() ? "Older SMS can be read now. Tap Send the last 30 days again." : "Reading older SMS was not allowed. New bank SMS are still sent as they arrive.");
+        } else {
+            refresh(hasReceiveAccess() ? "SMS access allowed. New bank SMS will be sent as they arrive." : "SMS access was not allowed, so nothing can be read.");
+        }
     }
 
-    private boolean hasSmsAccess() {
-        return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
+    private boolean hasReceiveAccess() {
+        return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Asked only for the 30-day catch-up, never at connect time.
+    private boolean hasReadAccess() {
+        return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
     // Reads the inbox for bank SMS of the last 30 days and sends them; Wealth skips any it already has, so this is safe to repeat.
@@ -228,8 +273,8 @@ public class MainActivity extends Activity {
             refresh("Connect this phone first.");
             return;
         }
-        if (!hasSmsAccess()) {
-            requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS }, PERMISSION_CODE);
+        if (!hasReadAccess()) {
+            requestPermissions(new String[] { Manifest.permission.READ_SMS }, PERMISSION_CODE);
             return;
         }
         sendRecent.setEnabled(false);

@@ -31,3 +31,10 @@ With Android Studio (or the Android SDK and Gradle 8.7) you can also run `gradle
 
 ## Direct download from Wealth
 The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_URL` on the Wealth UI server to that file's address (`https://github.com/<owner>/wealth-sms-android/releases/download/latest/wealth-sms.apk`, public repository) and the Install button on Connections > SMS downloads it straight to the phone. The phone then asks to allow installs from the browser once and shows its own Install prompt. Or copy `wealth-sms.apk` into `wealth-ui-dev/public/downloads/` and Wealth serves it itself.
+
+## Signing, versions and trust
+
+- GitHub signs every build with the project's release key from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The keystore itself is never in git. Without the secrets the build falls back to the debug key and the run shows a warning.
+- `versionCode` is the GitHub run number, so each build installs over the previous one; `versionName` is `1.1.<run>`.
+- First run shows a consent notice with the privacy policy (`<your Wealth>/privacy`) before any permission is asked. `RECEIVE_SMS` is asked at connect time; `READ_SMS` only when you tap **Send the last 30 days**.
+- Play Protect still warns for an SMS-reading app installed outside the Play Store. `PLAY-PROTECT-APPEAL.md` has the form and the text to send so the warning is lifted for this signing key.

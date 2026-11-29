@@ -34,6 +34,15 @@ final class Config {
         return prefs(context).getString("token", "");
     }
 
+    // Whether the first-run notice was agreed to; nothing is asked of the phone before that.
+    static boolean consented(Context context) {
+        return prefs(context).getBoolean("consented", false);
+    }
+
+    static void setConsented(Context context) {
+        prefs(context).edit().putBoolean("consented", true).apply();
+    }
+
     static boolean linked(Context context) {
         return !server(context).isEmpty() && !token(context).isEmpty();
     }
