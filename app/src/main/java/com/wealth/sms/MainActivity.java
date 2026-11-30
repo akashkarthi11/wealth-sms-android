@@ -85,6 +85,8 @@ public class MainActivity extends Activity {
         scroll.setBackgroundColor(Ui.GROUND);
         scroll.addView(root);
         setContentView(scroll);
+        getWindow().setStatusBarColor(Ui.GROUND);
+        getWindow().setNavigationBarColor(Ui.GROUND);
         refresh(null);
         if (Config.consented(this)) {
             handleLink(getIntent());
@@ -590,7 +592,7 @@ public class MainActivity extends Activity {
             chip(autoChip, "On", Ui.GREEN_SOFT, Ui.GREEN);
             autoText.setText("New bank SMS go to Wealth as they arrive.");
         } else if (!sms) {
-            chip(autoChip, "Off", 0xFFFEE2E2, Ui.RED);
+            chip(autoChip, "Off", Ui.RED_SOFT, Ui.RED);
             autoText.setText("SMS access is not allowed, so new bank SMS are not seen.");
         } else {
             chip(autoChip, "May stop", Ui.AMBER_SOFT, Ui.AMBER);

@@ -11,26 +11,28 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-// The look of the one screen: a light ground, white cards, blue for the main action, green/amber/grey for state. Built in code, no layout files.
+// The look of the one screen, the same dark theme as the Wealth website (its tokens.css): navy ground, panel cards, mint green for the main action, pale blue accents. Built in code, no layout files.
 final class Ui {
 
-    static final int GROUND = 0xFFF4F5F8;
-    static final int CARD = 0xFFFFFFFF;
-    static final int LINE = 0xFFE5E7EB;
-    static final int TEXT = 0xFF111827;
-    static final int MUTED = 0xFF6B7280;
-    static final int BODY = 0xFF4B5563;
-    static final int BLUE = 0xFF1D4ED8;
-    static final int BLUE_SOFT = 0xFFEFF4FF;
-    static final int CHIP_TEXT = 0xFF1E3A8A;
-    static final int CHIP = 0xFFE8EEFC;
-    static final int GREEN = 0xFF15803D;
-    static final int GREEN_SOFT = 0xFFECFDF3;
-    static final int AMBER = 0xFFB45309;
-    static final int AMBER_SOFT = 0xFFFFF7ED;
-    static final int RED = 0xFFB91C1C;
-    static final int GREY = 0xFF9CA3AF;
-    static final int FIELD = 0xFFF9FAFB;
+    static final int GROUND = 0xFF0B1220;
+    static final int CARD = 0xFF121D30;
+    static final int LINE = 0xFF26364E;
+    static final int LINE_STRONG = 0xFF35496A;
+    static final int TEXT = 0xFFEEF4FF;
+    static final int MUTED = 0xFF8FA2BD;
+    static final int BODY = 0xFFB8C5DA;
+    static final int BLUE = 0xFF83AAFF;
+    static final int BLUE_SOFT = 0xFF1B2A44;
+    static final int CHIP_TEXT = 0xFF83AAFF;
+    static final int CHIP = 0xFF1B2A44;
+    static final int GREEN = 0xFF6CE0B0;
+    static final int GREEN_SOFT = 0xFF14302C;
+    static final int AMBER = 0xFFF5C26B;
+    static final int AMBER_SOFT = 0xFF33301C;
+    static final int RED = 0xFFFF8F9A;
+    static final int RED_SOFT = 0xFF3A1E24;
+    static final int GREY = 0xFF8FA2BD;
+    static final int FIELD = 0xFF0B1220;
 
     private Ui() {
     }
@@ -118,7 +120,7 @@ final class Ui {
     }
 
     static Button primary(Context context, String label) {
-        Button button = base(context, label, BLUE, 0, Color.WHITE, 48);
+        Button button = base(context, label, GREEN, 0, GROUND, 48);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(context, 12);
         button.setLayoutParams(params);
@@ -126,7 +128,7 @@ final class Ui {
     }
 
     static Button secondary(Context context, String label) {
-        Button button = base(context, label, 0xFFF3F4F6, 0, TEXT, 48);
+        Button button = base(context, label, Color.TRANSPARENT, LINE_STRONG, TEXT, 48);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(context, 12);
         button.setLayoutParams(params);
@@ -155,7 +157,7 @@ final class Ui {
         field.setTextSize(14);
         field.setTextColor(TEXT);
         field.setHintTextColor(GREY);
-        field.setBackground(rounded(CARD, 0xFFD1D5DB, 10, context));
+        field.setBackground(rounded(FIELD, LINE_STRONG, 10, context));
         field.setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10));
         field.setMinHeight(dp(context, 44));
         return field;
@@ -172,7 +174,7 @@ final class Ui {
 
     static View divider(Context context) {
         View line = new View(context);
-        line.setBackgroundColor(0xFFF3F4F6);
+        line.setBackgroundColor(LINE);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 1));
         params.topMargin = dp(context, 12);
         params.bottomMargin = dp(context, 4);
