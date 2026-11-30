@@ -124,7 +124,7 @@ final class Config {
         prefs(context).edit().putString("lastSeen", text).apply();
     }
 
-    // How often the timed catch-up reads the inbox, in minutes (0 = off). Android runs periodic jobs at 15 minutes or more.
+    // How often the timed catch-up reads the inbox, in minutes (0 = off): 1 to 14 by the Watcher timer, 15 and up by a periodic job.
     static long syncMinutes(Context context) {
         return prefs(context).getLong("syncMinutes", 30);
     }

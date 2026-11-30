@@ -479,9 +479,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Asks for the interval in minutes: 0 turns the catch-up off, 15 is the shortest Android runs a periodic job, 1440 the longest. The catch-up needs to read older SMS, asked for once.
+    // Asks for the interval in minutes: 0 turns the catch-up off, 1 to 14 runs the Watcher timer (with its ongoing notification), 15 to 1440 a periodic job. The catch-up needs to read older SMS, asked for once.
     private void cycleInterval() {
-        EditText input = Ui.field(this, "Minutes, 15 to 1440 (0 = off)");
+        EditText input = Ui.field(this, "Minutes, 1 to 1440 (0 = off)");
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         long current = Config.syncMinutes(this);
         input.setText(current == 0 ? "" : String.valueOf(current));
@@ -490,7 +490,7 @@ public class MainActivity extends Activity {
         holder.addView(input);
         new AlertDialog.Builder(this)
                 .setTitle("Catch-up interval")
-                .setMessage("How often the app reads the inbox for bank SMS the phone did not wake it for. Shortest 15 minutes; 0 turns it off.")
+                .setMessage("How often the app reads the inbox for bank SMS the phone did not wake it for. 1 to 1440 minutes; 0 turns it off. Under 15 minutes the app keeps a small ongoing notification so the phone lets it run.")
                 .setView(holder)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String typed = input.getText().toString().trim();
@@ -501,8 +501,8 @@ public class MainActivity extends Activity {
                         refresh("Type a number of minutes.");
                         return;
                     }
-                    if (next < 0 || next > 1440 || (next > 0 && next < 15)) {
-                        refresh("The interval is 15 to 1440 minutes, or 0 to turn the catch-up off.");
+                    if (next < 0 || next > 1440) {
+                        refresh("The interval is 1 to 1440 minutes, or 0 to turn the catch-up off.");
                         return;
                     }
                     Config.setSyncMinutes(this, next);

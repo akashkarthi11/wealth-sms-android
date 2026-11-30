@@ -21,7 +21,7 @@ public class SyncJob extends JobService {
     private static final int JOB_ID = 11;
     private static final long FIRST_LOOKBACK = 24L * 60 * 60 * 1000;
 
-    // Schedules (or cancels, for interval 0) the periodic run; Android keeps it across reboots.
+    // Schedules (or cancels, for interval 0) the catch-up: 15 minutes and up is a periodic job Android keeps across reboots; 1 to 14 minutes is the Watcher timer, put back by BootReceiver.
     static void schedule(Context context) {
         JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (scheduler == null) {
@@ -30,11 +30,18 @@ public class SyncJob extends JobService {
         long minutes = Config.syncMinutes(context);
         if (minutes <= 0 || !Config.linked(context)) {
             scheduler.cancel(JOB_ID);
+            Watcher.stop(context);
             return;
         }
+        if (minutes < 15) {
+            scheduler.cancel(JOB_ID);
+            Watcher.start(context);
+            return;
+        }
+        Watcher.stop(context);
         try {
             JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJob.class))
-                    .setPeriodic(Math.max(minutes, 15) * 60 * 1000)
+                    .setPeriodic(minutes * 60 * 1000)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .build();
