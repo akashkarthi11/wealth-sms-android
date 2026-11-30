@@ -38,3 +38,5 @@ The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_UR
 - `versionCode` is the GitHub run number, so each build installs over the previous one; `versionName` is `1.1.<run>`.
 - First run shows a consent notice with the privacy policy (`<your Wealth>/privacy`) before any permission is asked. `RECEIVE_SMS` is asked at connect time; `READ_SMS` only when you tap **Send the last 30 days**.
 - Play Protect still warns for an SMS-reading app installed outside the Play Store. `PLAY-PROTECT-APPEAL.md` has the form and the text to send so the warning is lifted for this signing key.
+
+The keystore is PKCS12, so the key password is the store password (keytool ignores a separate one).
