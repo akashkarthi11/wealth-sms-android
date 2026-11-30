@@ -27,7 +27,7 @@ With Android Studio (or the Android SDK and Gradle 8.7) you can also run `gradle
 
 - Android only (iPhone does not let apps read SMS).
 - Debug-signed: fine for your own phone, not for the Play Store (Google restricts the SMS permission for store apps).
-- Some phones stop apps in the background to save battery. If SMS stop arriving, allow the app to run without battery limits, or tap **Send the last 30 days** to catch up.
+- Some phones stop apps in the background to save battery. The screen shows **Automatic sending** with the last SMS the app saw; if it says the phone limits the app, tap **Allow running in the background** (on OnePlus, Oppo and Xiaomi also turn on Auto-launch in the app info). **Send the last 30 days** catches up anything missed.
 
 ## Direct download from Wealth
 The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_URL` on the Wealth UI server to that file's address (`https://github.com/<owner>/wealth-sms-android/releases/download/latest/wealth-sms.apk`, public repository) and the Install button on Connections > SMS downloads it straight to the phone. The phone then asks to allow installs from the browser once and shows its own Install prompt. Or copy `wealth-sms.apk` into `wealth-ui-dev/public/downloads/` and Wealth serves it itself.

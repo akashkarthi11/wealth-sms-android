@@ -115,6 +115,15 @@ final class Config {
         setWealthBanks(context, next);
     }
 
+    // The sender id of the last SMS the receiver saw (never the text) and what became of it, so the screen can show whether automatic sending runs.
+    static String lastSeen(Context context) {
+        return prefs(context).getString("lastSeen", "");
+    }
+
+    static void setLastSeen(Context context, String text) {
+        prefs(context).edit().putString("lastSeen", text).apply();
+    }
+
     static String last(Context context) {
         return prefs(context).getString("last", "");
     }

@@ -39,6 +39,9 @@ public class MainActivity extends Activity {
     private Button connect;
     private Button sendRecent;
     private Button disconnect;
+    private TextView autoStatus;
+    private Button allowSms;
+    private Button allowBackground;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -87,6 +90,16 @@ public class MainActivity extends Activity {
             refresh("Sender names saved.");
         });
         root.addView(saveBanks);
+
+        autoStatus = text("", 14, false);
+        autoStatus.setPadding(0, dp(16), 0, dp(4));
+        root.addView(autoStatus);
+        allowSms = button("Allow SMS access");
+        allowSms.setOnClickListener(v -> askReceive());
+        root.addView(allowSms);
+        allowBackground = button("Allow running in the background");
+        allowBackground.setOnClickListener(v -> openBatterySettings());
+        root.addView(allowBackground);
 
         sendRecent = button("Send the last 30 days of bank SMS");
         sendRecent.setOnClickListener(v -> sendRecentNow());
@@ -285,6 +298,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    // True when the phone lets this app run while it is not on screen; otherwise bank SMS may arrive without the app being woken.
+    private boolean runsInBackground() {
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    // Asks the phone to exempt this app from battery limits; falls back to the app info page.
+    private void openBatterySettings() {
+        try {
+            android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception e) {
+            android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        }
+    }
+
     private boolean hasReceiveAccess() {
         return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
     }
@@ -352,6 +384,23 @@ public class MainActivity extends Activity {
         banksLabel.setVisibility(rows ? View.GONE : View.VISIBLE);
         banks.setVisibility(rows ? View.GONE : View.VISIBLE);
         saveBanks.setVisibility(rows ? View.GONE : View.VISIBLE);
+        boolean sms = linked && hasReceiveAccess();
+        boolean background = linked && runsInBackground();
+        String auto;
+        if (!linked) {
+            auto = "";
+        } else if (sms && background) {
+            auto = "Automatic sending: on. New bank SMS go to Wealth as they arrive.";
+        } else if (!sms) {
+            auto = "Automatic sending: off. SMS access is not allowed, so new bank SMS are not seen.";
+        } else {
+            auto = "Automatic sending: may stop. The phone limits this app in the background. Allow it below; on OnePlus, Oppo and Xiaomi also turn on Auto-launch in the app info.";
+        }
+        String seen = Config.lastSeen(this);
+        autoStatus.setText(seen.isEmpty() ? auto : auto + "\n" + seen);
+        autoStatus.setVisibility(linked ? View.VISIBLE : View.GONE);
+        allowSms.setVisibility(linked && !sms ? View.VISIBLE : View.GONE);
+        allowBackground.setVisibility(linked && sms && !background ? View.VISIBLE : View.GONE);
         if (message != null) {
             Config.setLast(this, message);
         }

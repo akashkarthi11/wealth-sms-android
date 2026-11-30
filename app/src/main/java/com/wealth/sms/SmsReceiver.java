@@ -24,9 +24,12 @@ public class SmsReceiver extends BroadcastReceiver {
             return;
         }
         String sender = parts[0].getOriginatingAddress();
+        String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date());
         if (!Config.isBank(context, sender)) {
+            Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": not a bank name, ignored.");
             return;
         }
+        Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": sent to Wealth.");
         StringBuilder body = new StringBuilder();
         for (SmsMessage part : parts) {
             if (part != null && part.getMessageBody() != null) {
