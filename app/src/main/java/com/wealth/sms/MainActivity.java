@@ -14,10 +14,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 // The one screen: paste the link code from Wealth (Connections > SMS), allow SMS access, and see what was last sent. Nothing here shows or stores the SMS text.
 public class MainActivity extends Activity {
@@ -34,9 +35,7 @@ public class MainActivity extends Activity {
     private TextView bankTitle;
     private TextView bankHint;
     private LinearLayout bankRows;
-    private Button saveSenders;
     private Button refreshBanks;
-    private final Map<String, EditText> senderFields = new LinkedHashMap<>();
     private Button connect;
     private Button sendRecent;
     private Button disconnect;
@@ -67,14 +66,11 @@ public class MainActivity extends Activity {
 
         bankTitle = text("Banks in Wealth", 16, true);
         root.addView(bankTitle);
-        bankHint = text("For each bank decide the SMS sender name to read (the part of the sender id, for example HDFCBK sends as HDFC). Several names: separate with commas.", 13, false);
+        bankHint = text("The SMS sender names read for each bank are shared by Wealth. If a bank shows none, or your bank sends under another id, add it: it works on this phone at once and for everyone once the administrator approves it.", 13, false);
         root.addView(bankHint);
         bankRows = new LinearLayout(this);
         bankRows.setOrientation(LinearLayout.VERTICAL);
         root.addView(bankRows);
-        saveSenders = button("Save sender names");
-        saveSenders.setOnClickListener(v -> saveSendersNow());
-        root.addView(saveSenders);
         refreshBanks = button("Refresh banks from Wealth");
         refreshBanks.setOnClickListener(v -> fetchBanksNow());
         root.addView(refreshBanks);
@@ -200,7 +196,7 @@ public class MainActivity extends Activity {
         refreshBanks.setEnabled(false);
         new Thread(() -> {
             String[] error = new String[1];
-            List<String> fetched = Sender.fetchBanks(this, error);
+            JSONArray fetched = Sender.fetchBanks(this, error);
             runOnUiThread(() -> {
                 refreshBanks.setEnabled(true);
                 if (fetched == null) {
@@ -208,43 +204,71 @@ public class MainActivity extends Activity {
                     return;
                 }
                 Config.setWealthBanks(this, fetched);
-                if (!fetched.isEmpty() && Config.banks(this).equals(Config.DEFAULT_BANKS)) {
-                    // First time: start the filter from the guessed sender names, so bank SMS are read right away.
-                    Map<String, String> guessed = new LinkedHashMap<>();
-                    for (String bank : fetched) {
-                        guessed.put(bank, Config.sender(this, bank));
-                    }
-                    Config.setSenders(this, guessed);
-                }
                 showBankRows();
-                refresh(fetched.isEmpty() ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.size() + " banks read from Wealth.");
+                refresh(fetched.length() == 0 ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.length() + " banks read from Wealth. Reading SMS from: " + Config.banks(this));
             });
         }).start();
     }
 
+    // One block per bank: its sender names (own suggestions marked "waiting for approval"), and a field to add one.
     private void showBankRows() {
         bankRows.removeAllViews();
-        senderFields.clear();
-        for (String bank : Config.wealthBanks(this)) {
+        JSONArray banksNow = Config.wealthBanks(this);
+        for (int i = 0; i < banksNow.length(); i++) {
+            JSONObject item = banksNow.optJSONObject(i);
+            if (item == null) {
+                continue;
+            }
+            String bank = item.optString("bank");
+            JSONArray senders = item.optJSONArray("senders");
+            JSONArray pending = item.optJSONArray("pending");
+            StringBuilder names = new StringBuilder();
+            for (int j = 0; senders != null && j < senders.length(); j++) {
+                String name = senders.optString(j);
+                boolean waiting = false;
+                for (int k = 0; pending != null && k < pending.length(); k++) {
+                    waiting |= name.equals(pending.optString(k));
+                }
+                names.append(j == 0 ? "" : ", ").append(name).append(waiting ? " (waiting for approval)" : "");
+            }
             bankRows.addView(text(bank, 14, true));
+            bankRows.addView(text(names.length() == 0 ? "No sender name yet. Add the id your bank's SMS come from." : "Reads SMS from: " + names, 13, false));
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
             EditText field = new EditText(this);
             field.setSingleLine(true);
-            field.setHint("SMS sender name");
-            field.setText(Config.sender(this, bank));
-            bankRows.addView(field);
-            senderFields.put(bank, field);
+            field.setHint("Add a sender name, e.g. HDFCBK");
+            field.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            line.addView(field);
+            Button add = button("Add");
+            add.setOnClickListener(v -> suggestNow(bank, field.getText().toString(), add));
+            line.addView(add);
+            bankRows.addView(line);
         }
         banks.setText(Config.banks(this));
     }
 
-    private void saveSendersNow() {
-        Map<String, String> senders = new LinkedHashMap<>();
-        for (Map.Entry<String, EditText> entry : senderFields.entrySet()) {
-            senders.put(entry.getKey(), entry.getValue().getText().toString());
+    private void suggestNow(String bank, String sender, Button add) {
+        String name = sender.trim().toUpperCase(java.util.Locale.ROOT);
+        if (name.isEmpty()) {
+            refresh("Type the sender name first (the part of the sender id, for example HDFCBK).");
+            return;
         }
-        String filter = Config.setSenders(this, senders);
-        banks.setText(filter);
-        refresh(filter.isEmpty() ? "No sender names: nothing will be read until you set one." : "Reading SMS from: " + filter);
+        add.setEnabled(false);
+        new Thread(() -> {
+            String[] error = new String[1];
+            JSONObject updated = Sender.suggest(this, bank, name, error);
+            runOnUiThread(() -> {
+                add.setEnabled(true);
+                if (updated == null) {
+                    refresh("Could not add " + name + ": " + error[0]);
+                    return;
+                }
+                Config.updateWealthBank(this, updated);
+                showBankRows();
+                refresh(name + " added for " + bank + ". It is read on this phone now and shared with everyone once approved.");
+            });
+        }).start();
     }
 
     @Override
@@ -316,12 +340,11 @@ public class MainActivity extends Activity {
         sendRecent.setVisibility(linked ? View.VISIBLE : View.GONE);
         disconnect.setVisibility(linked ? View.VISIBLE : View.GONE);
         // Per-bank rows when Wealth gave banks; otherwise the plain sender list.
-        boolean rows = linked && !Config.wealthBanks(this).isEmpty();
+        boolean rows = linked && Config.wealthBanks(this).length() > 0;
         int rowsShown = rows ? View.VISIBLE : View.GONE;
         bankTitle.setVisibility(linked ? View.VISIBLE : View.GONE);
         bankHint.setVisibility(rowsShown);
         bankRows.setVisibility(rowsShown);
-        saveSenders.setVisibility(rowsShown);
         refreshBanks.setVisibility(linked ? View.VISIBLE : View.GONE);
         banksLabel.setVisibility(rows ? View.GONE : View.VISIBLE);
         banks.setVisibility(rows ? View.GONE : View.VISIBLE);

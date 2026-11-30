@@ -125,8 +125,28 @@ final class Sender {
         }
     }
 
-    // Asks Wealth which banks this phone's owner has there. Returns the names, or null with the reason in error[0].
-    static List<String> fetchBanks(Context context, String[] error) {
+    // Asks Wealth which banks this phone's owner has there, each with the shared sender names. Returns the JSON array of {bank, senders, pending}, or null with the reason in error[0].
+    static JSONArray fetchBanks(Context context, String[] error) {
+        JSONObject json = call(context, "/api/sms-ingest/banks", new JSONObject(), error);
+        return json == null ? null : json.optJSONArray("banks");
+    }
+
+    // Suggests a sender name for one of the owner's banks. Returns that bank's {bank, senders, pending}, or null with the reason in error[0].
+    static JSONObject suggest(Context context, String bank, String sender, String[] error) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("bank", bank);
+            body.put("sender", sender);
+        } catch (Exception e) {
+            error[0] = "Bad name.";
+            return null;
+        }
+        JSONObject json = call(context, "/api/sms-ingest/suggest", body, error);
+        return json == null ? null : json.optJSONObject("bank");
+    }
+
+    // One call to Wealth with this phone's token added to the body. Returns the answer when it says ok, else null with the reason in error[0].
+    private static JSONObject call(Context context, String path, JSONObject body, String[] error) {
         String server = Config.server(context);
         String token = Config.token(context);
         if (server.isEmpty() || token.isEmpty()) {
@@ -135,10 +155,9 @@ final class Sender {
         }
         HttpURLConnection connection = null;
         try {
-            JSONObject body = new JSONObject();
             body.put("token", token);
             byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
-            connection = (HttpURLConnection) new URL(server + "/api/sms-ingest/banks").openConnection();
+            connection = (HttpURLConnection) new URL(server + path).openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
@@ -153,12 +172,7 @@ final class Sender {
             String text = stream == null ? "" : read(stream);
             JSONObject json = text.isEmpty() ? new JSONObject() : new JSONObject(text);
             if (code == 200 && json.optBoolean("ok")) {
-                JSONArray array = json.optJSONArray("banks");
-                List<String> banks = new ArrayList<>();
-                for (int i = 0; array != null && i < array.length(); i++) {
-                    banks.add(array.getString(i));
-                }
-                return banks;
+                return json;
             }
             error[0] = json.optString("error", "Wealth answered with error " + code + ".");
             return null;

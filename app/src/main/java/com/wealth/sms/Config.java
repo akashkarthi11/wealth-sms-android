@@ -7,11 +7,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 // What the app keeps on the phone: the Wealth address, this phone's secret token, which bank names to read, and the last result shown on the screen.
 final class Config {
@@ -64,64 +61,52 @@ final class Config {
         prefs(context).edit().putString("banks", banks).apply();
     }
 
-    // The banks the owner has in Wealth, as last fetched (names only).
-    static List<String> wealthBanks(Context context) {
-        List<String> list = new ArrayList<>();
+    // The owner's banks as Wealth last gave them: a JSON array of {bank, senders[], pending[]}.
+    static JSONArray wealthBanks(Context context) {
         try {
-            JSONArray array = new JSONArray(prefs(context).getString("wealthBanks", "[]"));
-            for (int i = 0; i < array.length(); i++) {
-                list.add(array.getString(i));
-            }
+            return new JSONArray(prefs(context).getString("wealthBanks", "[]"));
         } catch (JSONException e) {
-            list.clear();
+            return new JSONArray();
         }
-        return list;
     }
 
-    static void setWealthBanks(Context context, List<String> banks) {
-        prefs(context).edit().putString("wealthBanks", new JSONArray(banks).toString()).apply();
-    }
-
-    // Which SMS sender name(s) to read for each Wealth bank, as the user decided; a bank not decided yet gets a guess from its name.
-    static String sender(Context context, String bank) {
-        try {
-            JSONObject map = new JSONObject(prefs(context).getString("senders", "{}"));
-            if (map.has(bank)) {
-                return map.getString(bank);
-            }
-        } catch (JSONException e) {
-            // fall through to the guess
-        }
-        return guessSender(bank);
-    }
-
-    // Saves the sender names per bank and makes the read filter from them (every name, once). Returns the filter.
-    static String setSenders(Context context, Map<String, String> senders) {
-        JSONObject map = new JSONObject();
+    // Keeps the banks and makes the read filter from every sender name they carry (the shared ones and the owner's own pending ones).
+    static void setWealthBanks(Context context, JSONArray banks) {
         LinkedHashSet<String> names = new LinkedHashSet<>();
-        try {
-            for (Map.Entry<String, String> entry : senders.entrySet()) {
-                String value = entry.getValue() == null ? "" : entry.getValue().trim();
-                map.put(entry.getKey(), value);
-                for (String part : value.split(",")) {
-                    String name = part.trim().toUpperCase(Locale.ROOT);
-                    if (!name.isEmpty()) {
-                        names.add(name);
-                    }
+        for (int i = 0; i < banks.length(); i++) {
+            JSONArray senders = banks.optJSONObject(i) == null ? null : banks.optJSONObject(i).optJSONArray("senders");
+            for (int j = 0; senders != null && j < senders.length(); j++) {
+                String name = senders.optString(j, "").trim().toUpperCase(Locale.ROOT);
+                if (!name.isEmpty()) {
+                    names.add(name);
                 }
             }
-        } catch (JSONException e) {
-            return banks(context);
         }
-        String filter = String.join(",", names);
-        prefs(context).edit().putString("senders", map.toString()).putString("banks", filter).apply();
-        return filter;
+        SharedPreferences.Editor edit = prefs(context).edit().putString("wealthBanks", banks.toString());
+        if (!names.isEmpty()) {
+            edit.putString("banks", String.join(",", names));
+        }
+        edit.apply();
     }
 
-    // "HDFC Bank" -> "HDFC", "Slice" -> "SLICE": the first word, which is what most bank sender ids contain.
-    static String guessSender(String bank) {
-        String first = bank == null ? "" : bank.trim().split("[\\s,./-]+")[0];
-        return first.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+    // Replaces one bank's entry (after a suggestion) and refreshes the filter.
+    static void updateWealthBank(Context context, JSONObject bank) {
+        JSONArray banks = wealthBanks(context);
+        JSONArray next = new JSONArray();
+        boolean placed = false;
+        for (int i = 0; i < banks.length(); i++) {
+            JSONObject item = banks.optJSONObject(i);
+            if (item != null && item.optString("bank").equalsIgnoreCase(bank.optString("bank"))) {
+                next.put(bank);
+                placed = true;
+            } else {
+                next.put(item);
+            }
+        }
+        if (!placed) {
+            next.put(bank);
+        }
+        setWealthBanks(context, next);
     }
 
     static String last(Context context) {
