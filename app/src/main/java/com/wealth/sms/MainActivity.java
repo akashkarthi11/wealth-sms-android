@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     private TextView autoStatus;
     private Button allowSms;
     private Button allowBackground;
+    private Button syncInterval;
+    private TextView syncStatus;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -101,6 +103,12 @@ public class MainActivity extends Activity {
         allowBackground.setOnClickListener(v -> openBatterySettings());
         root.addView(allowBackground);
 
+        syncInterval = button("");
+        syncInterval.setOnClickListener(v -> cycleInterval());
+        root.addView(syncInterval);
+        syncStatus = text("", 13, false);
+        root.addView(syncStatus);
+
         sendRecent = button("Send the last 30 days of bank SMS");
         sendRecent.setOnClickListener(v -> sendRecentNow());
         root.addView(sendRecent);
@@ -108,6 +116,7 @@ public class MainActivity extends Activity {
         disconnect = button("Disconnect this phone");
         disconnect.setOnClickListener(v -> {
             Config.unlink(this);
+            SyncJob.schedule(this);
             refresh("Disconnected. Also disconnect the phone in Wealth > Connections.");
         });
         root.addView(disconnect);
@@ -177,6 +186,7 @@ public class MainActivity extends Activity {
             return;
         }
         Config.link(this, parsed[0], parsed[1]);
+        SyncJob.schedule(this);
         askReceive();
         fetchBanksNow();
         refresh("Linked. Allow SMS access when asked.");
@@ -186,6 +196,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refresh(null);
+        SyncJob.schedule(this);
         if (Config.linked(this) && Config.banksStale(this)) {
             fetchBanksNow();
         }
@@ -198,6 +209,7 @@ public class MainActivity extends Activity {
             return;
         }
         Config.link(this, parsed[0], parsed[1]);
+        SyncJob.schedule(this);
         code.setText("");
         askReceive();
         refresh("Linked. Allow SMS access when asked.");
@@ -292,10 +304,32 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         boolean readAsked = permissions.length > 0 && Manifest.permission.READ_SMS.equals(permissions[0]);
         if (readAsked) {
-            refresh(hasReadAccess() ? "Older SMS can be read now. Tap Send the last 30 days again." : "Reading older SMS was not allowed. New bank SMS are still sent as they arrive.");
+            refresh(hasReadAccess() ? "Older SMS can be read now. The timed catch-up and Send the last 30 days can use them." : "Reading older SMS was not allowed. New bank SMS are still sent as they arrive; the timed catch-up cannot run.");
         } else {
             refresh(hasReceiveAccess() ? "SMS access allowed. New bank SMS will be sent as they arrive." : "SMS access was not allowed, so nothing can be read.");
         }
+    }
+
+    // Off, 15 min, 30 min, 1 hour, 3 hours, then off again. The catch-up needs to read older SMS, asked for once.
+    private void cycleInterval() {
+        long[] steps = { 0, 15, 30, 60, 180 };
+        long current = Config.syncMinutes(this);
+        long next = steps[0];
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == current) {
+                next = steps[(i + 1) % steps.length];
+            }
+        }
+        Config.setSyncMinutes(this, next);
+        SyncJob.schedule(this);
+        if (next > 0 && !hasReadAccess()) {
+            requestPermissions(new String[] { Manifest.permission.READ_SMS }, PERMISSION_CODE);
+        }
+        refresh(next == 0 ? "Timed catch-up is off." : "Timed catch-up every " + intervalText(next) + ".");
+    }
+
+    private static String intervalText(long minutes) {
+        return minutes >= 60 ? (minutes / 60) + (minutes == 60 ? " hour" : " hours") : minutes + " minutes";
     }
 
     // True when the phone lets this app run while it is not on screen; otherwise bank SMS may arrive without the app being woken.
@@ -401,6 +435,12 @@ public class MainActivity extends Activity {
         autoStatus.setVisibility(linked ? View.VISIBLE : View.GONE);
         allowSms.setVisibility(linked && !sms ? View.VISIBLE : View.GONE);
         allowBackground.setVisibility(linked && sms && !background ? View.VISIBLE : View.GONE);
+        long minutes = Config.syncMinutes(this);
+        syncInterval.setText(minutes == 0 ? "Timed catch-up: off (tap to turn on)" : "Timed catch-up: every " + intervalText(minutes) + " (tap to change)");
+        syncInterval.setVisibility(linked ? View.VISIBLE : View.GONE);
+        String sync = Config.lastSync(this);
+        syncStatus.setText(sync);
+        syncStatus.setVisibility(linked && !sync.isEmpty() ? View.VISIBLE : View.GONE);
         if (message != null) {
             Config.setLast(this, message);
         }

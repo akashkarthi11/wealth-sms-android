@@ -124,6 +124,31 @@ final class Config {
         prefs(context).edit().putString("lastSeen", text).apply();
     }
 
+    // How often the timed catch-up reads the inbox, in minutes (0 = off). Android runs periodic jobs at 15 minutes or more.
+    static long syncMinutes(Context context) {
+        return prefs(context).getLong("syncMinutes", 30);
+    }
+
+    static void setSyncMinutes(Context context, long minutes) {
+        prefs(context).edit().putLong("syncMinutes", minutes).apply();
+    }
+
+    static long lastSyncAt(Context context) {
+        return prefs(context).getLong("lastSyncAt", 0);
+    }
+
+    static void setLastSyncAt(Context context, long at) {
+        prefs(context).edit().putLong("lastSyncAt", at).apply();
+    }
+
+    static String lastSync(Context context) {
+        return prefs(context).getString("lastSync", "");
+    }
+
+    static void setLastSync(Context context, String text) {
+        prefs(context).edit().putString("lastSync", text).apply();
+    }
+
     static String last(Context context) {
         return prefs(context).getString("last", "");
     }

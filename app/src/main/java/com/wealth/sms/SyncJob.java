@@ -1,0 +1,106 @@
+package com.wealth.sms;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.Telephony;
+
+import org.json.JSONArray;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// The timed catch-up: every chosen interval, reads the inbox for bank SMS that arrived since the last run and sends them, in case the phone did not wake the receiver. Wealth skips duplicates.
+public class SyncJob extends JobService {
+
+    private static final int JOB_ID = 11;
+    private static final long FIRST_LOOKBACK = 24L * 60 * 60 * 1000;
+
+    // Schedules (or cancels, for interval 0) the periodic run; Android keeps it across reboots.
+    static void schedule(Context context) {
+        JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (scheduler == null) {
+            return;
+        }
+        long minutes = Config.syncMinutes(context);
+        if (minutes <= 0 || !Config.linked(context)) {
+            scheduler.cancel(JOB_ID);
+            return;
+        }
+        JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJob.class))
+                .setPeriodic(minutes * 60 * 1000)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build();
+        scheduler.schedule(job);
+    }
+
+    @Override
+    public boolean onStartJob(JobParameters params) {
+        new Thread(() -> {
+            try {
+                run(getApplicationContext());
+            } finally {
+                jobFinished(params, false);
+            }
+        }).start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters params) {
+        return true;
+    }
+
+    // Sends the bank SMS received since the last run (the first run looks back a day) and refreshes the bank list when it is old.
+    static void run(Context context) {
+        if (!Config.linked(context)) {
+            return;
+        }
+        if (context.checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            Config.setLastSync(context, "Catch-up could not read SMS: allow reading older SMS (tap Send the last 30 days once).");
+            return;
+        }
+        long since = Config.lastSyncAt(context);
+        if (since <= 0) {
+            since = System.currentTimeMillis() - FIRST_LOOKBACK;
+        }
+        long now = System.currentTimeMillis();
+        List<Msg> found = new ArrayList<>();
+        try (Cursor cursor = context.getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI, new String[] { "address", "body", "date" }, "date > ?",
+                new String[] { String.valueOf(since) }, "date ASC")) {
+            while (cursor != null && cursor.moveToNext()) {
+                String sender = cursor.getString(0);
+                if (Config.isBank(context, sender)) {
+                    long at = cursor.getLong(2);
+                    found.add(new Msg(String.valueOf(at), sender, cursor.getString(1), at));
+                }
+            }
+        } catch (Exception e) {
+            Config.setLastSync(context, "Catch-up could not read the inbox.");
+            return;
+        }
+        String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(now));
+        if (found.isEmpty()) {
+            Config.setLastSyncAt(context, now);
+            Config.setLastSync(context, "Catch-up at " + when + ": no new bank SMS.");
+        } else {
+            Sender.Result result = Sender.sendOrQueue(context, found);
+            if (result.ok || !result.retry) {
+                Config.setLastSyncAt(context, now);
+            }
+            Config.setLastSync(context, "Catch-up at " + when + ": " + found.size() + " bank SMS. " + result.text);
+        }
+        if (Config.banksStale(context)) {
+            JSONArray banks = Sender.fetchBanks(context, new String[1]);
+            if (banks != null) {
+                Config.setWealthBanks(context, banks);
+            }
+        }
+    }
+}
