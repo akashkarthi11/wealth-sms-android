@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 
+import org.json.JSONArray;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,6 +41,13 @@ public class SmsReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 Config.setLast(app, Sender.sendOrQueue(app, messages).text);
+                // Now and then also pick up sender names an admin approved since, without the app being opened.
+                if (Config.banksStale(app)) {
+                    JSONArray banks = Sender.fetchBanks(app, new String[1]);
+                    if (banks != null) {
+                        Config.setWealthBanks(app, banks);
+                    }
+                }
             } finally {
                 pending.finish();
             }

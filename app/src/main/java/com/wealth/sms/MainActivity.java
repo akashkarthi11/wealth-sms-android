@@ -173,6 +173,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refresh(null);
+        if (Config.linked(this) && Config.banksStale(this)) {
+            fetchBanksNow();
+        }
     }
 
     private void connectNow() {

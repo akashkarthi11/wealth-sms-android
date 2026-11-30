@@ -83,10 +83,16 @@ final class Config {
             }
         }
         SharedPreferences.Editor edit = prefs(context).edit().putString("wealthBanks", banks.toString());
+        edit.putLong("banksAt", System.currentTimeMillis());
         if (!names.isEmpty()) {
             edit.putString("banks", String.join(",", names));
         }
         edit.apply();
+    }
+
+    // True when Wealth has not been asked for the banks in the last 12 hours (or never).
+    static boolean banksStale(Context context) {
+        return System.currentTimeMillis() - prefs(context).getLong("banksAt", 0) > 12L * 60 * 60 * 1000;
     }
 
     // Replaces one bank's entry (after a suggestion) and refreshes the filter.
