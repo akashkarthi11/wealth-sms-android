@@ -42,7 +42,10 @@ jobs:
       - name: Name the file and say how it was signed
         run: |
           cp app/build/outputs/apk/release/app-release.apk wealth-sms.apk
-          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then echo "Signed with the release key."; else echo "::warning::Signed with the debug key: the ANDROID_* secrets are not set."; fi
+          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then SIGNED="Signed with the release key."; else SIGNED="Signed with the debug key (the ANDROID_* secrets are not set)."; echo "::warning::$SIGNED"; fi
+          echo "$SIGNED"
+          echo "SIGNED=$SIGNED" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(sha256sum wealth-sms.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: wealth-sms-apk
@@ -52,6 +55,10 @@ jobs:
         with:
           tag_name: latest
           name: Wealth SMS (latest build)
-          body: The newest build of the Wealth SMS app. Download wealth-sms.apk on your Android phone and open it to install.
+          body: |
+            The newest build of the Wealth SMS app. Download wealth-sms.apk on your Android phone and open it to install.
+
+            Build ${{ github.run_number }} from ${{ github.sha }}. ${{ env.SIGNED }}
+            SHA256 of wealth-sms.apk: `${{ env.APK_SHA256 }}` (the Play Protect appeal form asks for this).
           files: wealth-sms.apk
           prerelease: true

@@ -2,12 +2,13 @@
 
 Google Play Protect warns "App blocked to protect your device" for this app because it is installed outside the Play Store and asks for SMS permissions. Google has a form for developers whose app distributed outside Play is flagged. Submit it once per signing key.
 
-Form: https://support.google.com/googleplay/android-developer/contact/protect_appeals (sign in with the Google account you want to be the developer contact).
+Form: https://support.google.com/googleplay/android-developer/contact/protectappeals (sign in with the Google account you want to be the developer contact).
 
 ## What to fill in
 
 - **App name:** Wealth SMS
 - **Package name:** com.wealth.sms
+- **SHA256 hash of the APK:** shown in the notes of the release "latest" on GitHub (https://github.com/akashkarthi11/wealth-sms-android/releases/tag/latest); every build writes its own hash there.
 - **Download link:** https://github.com/akashkarthi11/wealth-sms-android/releases/download/latest/wealth-sms.apk
 - **Privacy policy:** https://wealthapp-pro.vercel.app/privacy
 - **Source code:** https://github.com/akashkarthi11/wealth-sms-android
