@@ -86,6 +86,7 @@ final class Sender {
             JSONObject body = new JSONObject();
             body.put("token", token);
             body.put("messages", array);
+            body.put("status", Config.status(context));
             byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
 
             connection = (HttpURLConnection) new URL(server + "/api/sms-ingest/push").openConnection();
@@ -156,6 +157,7 @@ final class Sender {
         HttpURLConnection connection = null;
         try {
             body.put("token", token);
+            body.put("status", Config.status(context));
             byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
             connection = (HttpURLConnection) new URL(server + path).openConnection();
             connection.setRequestMethod("POST");

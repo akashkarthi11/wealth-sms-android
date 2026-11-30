@@ -91,6 +91,9 @@ public class SyncJob extends JobService {
             Config.setLastSync(context, "Catch-up at " + when + ": no new bank SMS.");
         } else {
             Sender.Result result = Sender.sendOrQueue(context, found);
+            if (result.ok) {
+                Notify.sent(context, found.size() + " bank SMS caught up. " + result.text);
+            }
             if (result.ok || !result.retry) {
                 Config.setLastSyncAt(context, now);
             }

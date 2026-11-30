@@ -149,6 +149,33 @@ final class Config {
         prefs(context).edit().putString("lastSync", text).apply();
     }
 
+    // Whether a short notification is shown each time bank SMS are sent (on by default).
+    static boolean notify(Context context) {
+        return prefs(context).getBoolean("notify", true);
+    }
+
+    static void setNotify(Context context, boolean on) {
+        prefs(context).edit().putBoolean("notify", on).apply();
+    }
+
+    // What this phone tells Wealth about itself with each call, so the website can show whether automatic sending runs: app version, state, interval, last SMS seen, last catch-up.
+    static JSONObject status(Context context) {
+        JSONObject status = new JSONObject();
+        try {
+            boolean sms = context.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            boolean background = power != null && power.isIgnoringBatteryOptimizations(context.getPackageName());
+            status.put("appVersion", BuildConfig.VERSION_NAME);
+            status.put("autoSending", !sms ? "off" : background ? "on" : "limited");
+            status.put("syncMinutes", syncMinutes(context));
+            status.put("lastSeen", lastSeen(context));
+            status.put("lastSync", lastSync(context));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+        return status;
+    }
+
     static String last(Context context) {
         return prefs(context).getString("last", "");
     }

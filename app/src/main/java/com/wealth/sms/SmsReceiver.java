@@ -43,7 +43,11 @@ public class SmsReceiver extends BroadcastReceiver {
         final PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                Config.setLast(app, Sender.sendOrQueue(app, messages).text);
+                Sender.Result result = Sender.sendOrQueue(app, messages);
+                Config.setLast(app, result.text);
+                if (result.ok) {
+                    Notify.sent(app, "Bank SMS from " + sender + ". " + result.text);
+                }
                 // Now and then also pick up sender names an admin approved since, without the app being opened.
                 if (Config.banksStale(app)) {
                     JSONArray banks = Sender.fetchBanks(app, new String[1]);

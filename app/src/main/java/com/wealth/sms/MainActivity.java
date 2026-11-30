@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.provider.Telephony;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -20,116 +21,68 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-// The one screen: paste the link code from Wealth (Connections > SMS), allow SMS access, and see what was last sent. Nothing here shows or stores the SMS text.
+// The one screen, as cards: connection, automatic sending, banks in Wealth, catch up. Nothing here shows or stores the SMS text.
 public class MainActivity extends Activity {
 
     private static final int PERMISSION_CODE = 7;
     private static final long RECENT_DAYS = 30L;
 
-    private TextView status;
-    private TextView last;
-    private EditText code;
-    private EditText banks;
-    private TextView banksLabel;
-    private Button saveBanks;
-    private TextView bankTitle;
-    private TextView bankHint;
-    private LinearLayout bankRows;
-    private Button refreshBanks;
-    private Button connect;
-    private Button sendRecent;
+    private View statusDot;
+    private TextView statusTitle;
+    private TextView statusSub;
     private Button disconnect;
-    private TextView autoStatus;
+    private LinearLayout setupCard;
+    private EditText code;
+    private LinearLayout autoCard;
+    private TextView autoChip;
+    private TextView autoText;
+    private TextView seenValue;
+    private TextView syncValue;
+    private TextView intervalTitle;
+    private Button intervalButton;
     private Button allowSms;
     private Button allowBackground;
-    private Button syncInterval;
-    private TextView syncStatus;
+    private Button notifyToggle;
+    private LinearLayout banksCard;
+    private LinearLayout bankRows;
+    private Button refreshBanks;
+    private LinearLayout fallback;
+    private EditText banks;
+    private LinearLayout catchCard;
+    private Button sendRecent;
+    private TextView last;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.GROUND);
         int pad = dp(20);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(pad, dp(24), pad, dp(32));
 
-        root.addView(text("Wealth SMS", 22, true));
-        root.addView(text("Sends your bank SMS to Wealth so they become transactions. Only SMS from the bank names below are read.", 14, false));
+        root.addView(Ui.text(this, "Wealth SMS", 24, Ui.TEXT, true));
+        TextView intro = Ui.text(this, "Bank SMS on this phone become transactions in Wealth. Only SMS from your banks' sender names are read, and the text is never stored.", 14, Ui.BODY, false);
+        intro.setPadding(0, dp(6), 0, 0);
+        root.addView(intro);
 
-        status = text("", 16, true);
-        status.setPadding(0, dp(16), 0, dp(4));
-        root.addView(status);
+        root.addView(statusCard());
+        root.addView(setupCard());
+        root.addView(autoCard());
+        root.addView(banksCard());
+        root.addView(catchCard());
 
-        code = new EditText(this);
-        code.setHint("Paste the link from Wealth");
-        code.setSingleLine(true);
-        root.addView(code);
-
-        connect = button("Connect");
-        connect.setOnClickListener(v -> connectNow());
-        root.addView(connect);
-
-        bankTitle = text("Banks in Wealth", 16, true);
-        root.addView(bankTitle);
-        bankHint = text("The SMS sender names read for each bank are shared by Wealth. If a bank shows none, or your bank sends under another id, add it: it works on this phone at once and for everyone once the administrator approves it.", 13, false);
-        root.addView(bankHint);
-        bankRows = new LinearLayout(this);
-        bankRows.setOrientation(LinearLayout.VERTICAL);
-        root.addView(bankRows);
-        refreshBanks = button("Refresh banks from Wealth");
-        refreshBanks.setOnClickListener(v -> fetchBanksNow());
-        root.addView(refreshBanks);
-
-        banksLabel = text("Sender names to read (comma separated)", 13, false);
-        root.addView(banksLabel);
-        banks = new EditText(this);
-        banks.setSingleLine(true);
-        banks.setText(Config.banks(this));
-        root.addView(banks);
-        saveBanks = button("Save sender names");
-        saveBanks.setOnClickListener(v -> {
-            Config.setBanks(this, banks.getText().toString().trim());
-            refresh("Sender names saved.");
-        });
-        root.addView(saveBanks);
-
-        autoStatus = text("", 14, false);
-        autoStatus.setPadding(0, dp(16), 0, dp(4));
-        root.addView(autoStatus);
-        allowSms = button("Allow SMS access");
-        allowSms.setOnClickListener(v -> askReceive());
-        root.addView(allowSms);
-        allowBackground = button("Allow running in the background");
-        allowBackground.setOnClickListener(v -> openBatterySettings());
-        root.addView(allowBackground);
-
-        syncInterval = button("");
-        syncInterval.setOnClickListener(v -> cycleInterval());
-        root.addView(syncInterval);
-        syncStatus = text("", 13, false);
-        root.addView(syncStatus);
-
-        sendRecent = button("Send the last 30 days of bank SMS");
-        sendRecent.setOnClickListener(v -> sendRecentNow());
-        root.addView(sendRecent);
-
-        disconnect = button("Disconnect this phone");
-        disconnect.setOnClickListener(v -> {
-            Config.unlink(this);
-            SyncJob.schedule(this);
-            refresh("Disconnected. Also disconnect the phone in Wealth > Connections.");
-        });
-        root.addView(disconnect);
-
-        last = text("", 14, false);
-        last.setPadding(0, dp(16), 0, 0);
+        last = Ui.text(this, "", 13, Ui.BODY, false);
+        last.setPadding(0, dp(14), 0, 0);
         root.addView(last);
 
-        TextView about = text("Wealth SMS " + BuildConfig.VERSION_NAME + " · Reads only SMS from the bank names you choose; the text is never stored. Privacy policy: " + privacyUrl(), 12, false);
-        about.setPadding(0, dp(24), 0, 0);
+        TextView about = Ui.text(this, "Wealth SMS " + BuildConfig.VERSION_NAME + " · Privacy policy: " + privacyUrl(), 12, Ui.MUTED, false);
+        about.setGravity(Gravity.CENTER_HORIZONTAL);
+        about.setPadding(0, dp(20), 0, 0);
         root.addView(about);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.GROUND);
         scroll.addView(root);
         setContentView(scroll);
         refresh(null);
@@ -138,6 +91,175 @@ public class MainActivity extends Activity {
         } else {
             askConsent(getIntent());
         }
+    }
+
+    // Connected / Not connected, the address, and Disconnect.
+    private View statusCard() {
+        LinearLayout card = Ui.card(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        statusDot = Ui.dot(this, Ui.GREY);
+        card.addView(statusDot);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setLayoutParams(Ui.grow());
+        statusTitle = Ui.text(this, "", 14, Ui.TEXT, true);
+        statusSub = Ui.text(this, "", 12, Ui.MUTED, false);
+        statusSub.setSingleLine(true);
+        statusSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        column.addView(statusTitle);
+        column.addView(statusSub);
+        card.addView(column);
+        disconnect = Ui.danger(this, "Disconnect");
+        disconnect.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Disconnect this phone?")
+                .setMessage("The app stops sending SMS. Also disconnect the phone in Wealth > Connections.")
+                .setPositiveButton("Disconnect", (dialog, which) -> {
+                    Config.unlink(this);
+                    SyncJob.schedule(this);
+                    refresh("Disconnected.");
+                })
+                .setNegativeButton("Keep", null)
+                .show());
+        card.addView(disconnect);
+        return card;
+    }
+
+    // Shown only while not connected: how to get the link, and where to paste it.
+    private View setupCard() {
+        setupCard = Ui.card(this);
+        setupCard.addView(Ui.title(this, "Connect this phone"));
+        setupCard.addView(Ui.body(this, "1. In Wealth open Connections, then SMS.\n2. Tap Link a phone and copy the link.\n3. Paste it here, or open it on this phone."));
+        TextView label = Ui.text(this, "Link from Wealth", 13, Ui.TEXT, true);
+        label.setPadding(0, dp(12), 0, dp(6));
+        setupCard.addView(label);
+        code = Ui.field(this, "https://…/sms-link#…");
+        setupCard.addView(code);
+        Button connect = Ui.primary(this, "Connect");
+        connect.setOnClickListener(v -> connectNow());
+        setupCard.addView(connect);
+        return setupCard;
+    }
+
+    // Whether new bank SMS reach Wealth on their own, the last SMS seen, the catch-up interval, and the buttons that fix what blocks it.
+    private View autoCard() {
+        autoCard = Ui.card(this);
+        LinearLayout head = Ui.row(this);
+        TextView title = Ui.title(this, "Automatic sending");
+        title.setLayoutParams(Ui.grow());
+        head.addView(title);
+        autoChip = Ui.chip(this, "", Ui.GREEN_SOFT, Ui.GREEN);
+        head.addView(autoChip);
+        autoCard.addView(head);
+        autoText = Ui.body(this, "");
+        autoCard.addView(autoText);
+
+        LinearLayout facts = new LinearLayout(this);
+        facts.setOrientation(LinearLayout.VERTICAL);
+        facts.setPadding(dp(12), dp(10), dp(12), dp(10));
+        facts.setBackground(Ui.rounded(Ui.FIELD, 0, 12, this));
+        LinearLayout.LayoutParams factsParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        factsParams.topMargin = dp(12);
+        facts.setLayoutParams(factsParams);
+        seenValue = fact(facts, "Last SMS seen");
+        syncValue = fact(facts, "Last catch-up");
+        autoCard.addView(facts);
+
+        LinearLayout intervalRow = Ui.row(this);
+        intervalRow.setPadding(0, dp(12), 0, 0);
+        LinearLayout intervalText = new LinearLayout(this);
+        intervalText.setOrientation(LinearLayout.VERTICAL);
+        intervalText.setLayoutParams(Ui.grow());
+        intervalTitle = Ui.text(this, "", 14, Ui.TEXT, false);
+        intervalText.addView(intervalTitle);
+        intervalText.addView(Ui.text(this, "Reads the inbox for SMS the phone did not wake the app for", 12, Ui.MUTED, false));
+        intervalRow.addView(intervalText);
+        intervalButton = Ui.small(this, "Change");
+        intervalButton.setOnClickListener(v -> cycleInterval());
+        intervalRow.addView(intervalButton);
+        autoCard.addView(intervalRow);
+
+        allowSms = Ui.primary(this, "Allow SMS access");
+        allowSms.setOnClickListener(v -> askReceive());
+        autoCard.addView(allowSms);
+        allowBackground = Ui.primary(this, "Allow running in the background");
+        allowBackground.setOnClickListener(v -> openBatterySettings());
+        autoCard.addView(allowBackground);
+        notifyToggle = Ui.secondary(this, "");
+        notifyToggle.setOnClickListener(v -> {
+            boolean on = !Config.notify(this);
+            Config.setNotify(this, on);
+            if (on && !Notify.allowed(this)) {
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, PERMISSION_CODE);
+            }
+            refresh(on ? "A notification is shown each time bank SMS are sent." : "Notifications are off.");
+        });
+        autoCard.addView(notifyToggle);
+        return autoCard;
+    }
+
+    // One "label ... value" line inside the grey facts box; returns the value view.
+    private TextView fact(LinearLayout into, String label) {
+        LinearLayout line = Ui.row(this);
+        line.setPadding(0, dp(3), 0, dp(3));
+        TextView key = Ui.text(this, label, 13, Ui.MUTED, false);
+        key.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        line.addView(key);
+        TextView value = Ui.text(this, "", 13, Ui.TEXT, false);
+        value.setGravity(Gravity.END);
+        LinearLayout.LayoutParams params = Ui.grow();
+        params.leftMargin = dp(12);
+        value.setLayoutParams(params);
+        line.addView(value);
+        into.addView(line);
+        return value;
+    }
+
+    // Each bank in Wealth with its sender names as chips, a field to add one; or the plain list while Wealth gave no banks.
+    private View banksCard() {
+        banksCard = Ui.card(this);
+        LinearLayout head = Ui.row(this);
+        TextView title = Ui.title(this, "Banks in Wealth");
+        title.setLayoutParams(Ui.grow());
+        head.addView(title);
+        refreshBanks = Ui.small(this, "Refresh");
+        refreshBanks.setOnClickListener(v -> fetchBanksNow());
+        head.addView(refreshBanks);
+        banksCard.addView(head);
+        banksCard.addView(Ui.body(this, "The sender names read for each bank are shared by Wealth. Add one if your bank sends under another id: it works on this phone at once and for everyone once approved."));
+        bankRows = new LinearLayout(this);
+        bankRows.setOrientation(LinearLayout.VERTICAL);
+        banksCard.addView(bankRows);
+
+        fallback = new LinearLayout(this);
+        fallback.setOrientation(LinearLayout.VERTICAL);
+        fallback.addView(Ui.divider(this));
+        fallback.addView(Ui.body(this, "No banks from Wealth yet. Until then these sender names are read (comma separated):"));
+        banks = Ui.field(this, "HDFC,SLICE");
+        banks.setText(Config.banks(this));
+        LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        fieldParams.topMargin = dp(8);
+        banks.setLayoutParams(fieldParams);
+        fallback.addView(banks);
+        Button save = Ui.secondary(this, "Save sender names");
+        save.setOnClickListener(v -> {
+            Config.setBanks(this, banks.getText().toString().trim());
+            refresh("Sender names saved.");
+        });
+        fallback.addView(save);
+        banksCard.addView(fallback);
+        return banksCard;
+    }
+
+    private View catchCard() {
+        catchCard = Ui.card(this);
+        catchCard.addView(Ui.title(this, "Catch up"));
+        catchCard.addView(Ui.body(this, "Sends the bank SMS of the last 30 days. Wealth skips any it already has."));
+        sendRecent = Ui.secondary(this, "Send the last 30 days");
+        sendRecent.setOnClickListener(v -> sendRecentNow());
+        catchCard.addView(sendRecent);
+        return catchCard;
     }
 
     // First run: say what the app does and ask to go on before any permission is requested. Declining closes the app.
@@ -161,9 +283,17 @@ public class MainActivity extends Activity {
         return (server.isEmpty() ? "https://wealthapp-pro.vercel.app" : server) + "/privacy";
     }
 
+    // Asks for SMS receiving and, on Android 13+, for notifications, in one prompt.
     private void askReceive() {
+        List<String> wanted = new ArrayList<>();
         if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, PERMISSION_CODE);
+            wanted.add(Manifest.permission.RECEIVE_SMS);
+        }
+        if (!Notify.allowed(this)) {
+            wanted.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!wanted.isEmpty()) {
+            requestPermissions(wanted.toArray(new String[0]), PERMISSION_CODE);
         }
     }
 
@@ -205,7 +335,7 @@ public class MainActivity extends Activity {
     private void connectNow() {
         String[] parsed = Config.parseCode(code.getText().toString());
         if (parsed == null) {
-            refresh("That is not a Wealth link. In Wealth open Connections > SMS, tap Connect a phone and copy the link.");
+            refresh("That is not a Wealth link. In Wealth open Connections > SMS, tap Link a phone and copy the link.");
             return;
         }
         Config.link(this, parsed[0], parsed[1]);
@@ -216,7 +346,7 @@ public class MainActivity extends Activity {
         fetchBanksNow();
     }
 
-    // Asks Wealth for the owner's banks and shows one row per bank. Without any bank the plain sender list stays in use.
+    // Asks Wealth for the owner's banks and shows one block per bank. Without any bank the plain sender list stays in use.
     private void fetchBanksNow() {
         if (!Config.linked(this)) {
             return;
@@ -232,13 +362,12 @@ public class MainActivity extends Activity {
                     return;
                 }
                 Config.setWealthBanks(this, fetched);
-                showBankRows();
-                refresh(fetched.length() == 0 ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.length() + " banks read from Wealth. Reading SMS from: " + Config.banks(this));
+                refresh(fetched.length() == 0 ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.length() + " banks read from Wealth.");
             });
         }).start();
     }
 
-    // One block per bank: its sender names (own suggestions marked "waiting for approval"), and a field to add one.
+    // One block per bank: its name, chips for the sender names (own suggestions marked waiting), and a field to add one.
     private void showBankRows() {
         bankRows.removeAllViews();
         JSONArray banksNow = Config.wealthBanks(this);
@@ -250,25 +379,41 @@ public class MainActivity extends Activity {
             String bank = item.optString("bank");
             JSONArray senders = item.optJSONArray("senders");
             JSONArray pending = item.optJSONArray("pending");
-            StringBuilder names = new StringBuilder();
+            bankRows.addView(Ui.divider(this));
+            TextView name = Ui.text(this, bank, 14, Ui.TEXT, true);
+            name.setPadding(0, dp(6), 0, 0);
+            bankRows.addView(name);
+            LinearLayout chips = new LinearLayout(this);
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            chips.setGravity(Gravity.CENTER_VERTICAL);
+            android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(this);
+            chipScroll.setHorizontalScrollBarEnabled(false);
+            chipScroll.addView(chips);
+            int shown = 0;
             for (int j = 0; senders != null && j < senders.length(); j++) {
-                String name = senders.optString(j);
+                String sender = senders.optString(j);
                 boolean waiting = false;
                 for (int k = 0; pending != null && k < pending.length(); k++) {
-                    waiting |= name.equals(pending.optString(k));
+                    waiting |= sender.equals(pending.optString(k));
                 }
-                names.append(j == 0 ? "" : ", ").append(name).append(waiting ? " (waiting for approval)" : "");
+                chips.addView(waiting ? Ui.chip(this, sender + " · waiting", Ui.AMBER_SOFT, Ui.AMBER) : Ui.chip(this, sender, Ui.CHIP, Ui.CHIP_TEXT));
+                shown++;
             }
-            bankRows.addView(text(bank, 14, true));
-            bankRows.addView(text(names.length() == 0 ? "No sender name yet. Add the id your bank's SMS come from." : "Reads SMS from: " + names, 13, false));
-            LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            EditText field = new EditText(this);
-            field.setSingleLine(true);
-            field.setHint("Add a sender name, e.g. HDFCBK");
-            field.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (shown == 0) {
+                bankRows.addView(Ui.body(this, "No sender name yet. Add the id your bank's SMS come from."));
+            } else {
+                bankRows.addView(chipScroll);
+            }
+            LinearLayout line = Ui.row(this);
+            line.setPadding(0, dp(10), 0, 0);
+            EditText field = Ui.field(this, "Add a sender name, e.g. HDFCBK");
+            LinearLayout.LayoutParams fieldParams = Ui.grow();
+            fieldParams.rightMargin = dp(8);
+            field.setLayoutParams(fieldParams);
             line.addView(field);
-            Button add = button("Add");
+            Button add = Ui.small(this, "Add");
+            add.setMinHeight(dp(44));
+            add.setMinimumHeight(dp(44));
             add.setOnClickListener(v -> suggestNow(bank, field.getText().toString(), add));
             line.addView(add);
             bankRows.addView(line);
@@ -293,7 +438,6 @@ public class MainActivity extends Activity {
                     return;
                 }
                 Config.updateWealthBank(this, updated);
-                showBankRows();
                 refresh(name + " added for " + bank + ". It is read on this phone now and shared with everyone once approved.");
             });
         }).start();
@@ -305,6 +449,8 @@ public class MainActivity extends Activity {
         boolean readAsked = permissions.length > 0 && Manifest.permission.READ_SMS.equals(permissions[0]);
         if (readAsked) {
             refresh(hasReadAccess() ? "Older SMS can be read now. The timed catch-up and Send the last 30 days can use them." : "Reading older SMS was not allowed. New bank SMS are still sent as they arrive; the timed catch-up cannot run.");
+        } else if (permissions.length > 0 && Manifest.permission.POST_NOTIFICATIONS.equals(permissions[0])) {
+            refresh(null);
         } else {
             refresh(hasReceiveAccess() ? "SMS access allowed. New bank SMS will be sent as they arrive." : "SMS access was not allowed, so nothing can be read.");
         }
@@ -355,7 +501,7 @@ public class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
-    // Asked only for the 30-day catch-up, never at connect time.
+    // Asked only for the catch-ups, never at connect time.
     private boolean hasReadAccess() {
         return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
     }
@@ -403,69 +549,58 @@ public class MainActivity extends Activity {
 
     private void refresh(String message) {
         boolean linked = Config.linked(this);
-        status.setText(linked ? "Connected to " + Config.server(this) : "Not connected");
-        connect.setVisibility(linked ? View.GONE : View.VISIBLE);
-        code.setVisibility(linked ? View.GONE : View.VISIBLE);
-        sendRecent.setVisibility(linked ? View.VISIBLE : View.GONE);
+        statusDot.setBackground(Ui.rounded(linked ? Ui.GREEN : Ui.GREY, 0, 999, this));
+        statusTitle.setText(linked ? "Connected" : "Not connected");
+        statusSub.setText(linked ? Config.server(this).replaceFirst("^https?://", "") : "Link this phone to your Wealth below.");
         disconnect.setVisibility(linked ? View.VISIBLE : View.GONE);
-        // Per-bank rows when Wealth gave banks; otherwise the plain sender list.
+        setupCard.setVisibility(linked ? View.GONE : View.VISIBLE);
+        autoCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        banksCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        catchCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+
         boolean rows = linked && Config.wealthBanks(this).length() > 0;
-        int rowsShown = rows ? View.VISIBLE : View.GONE;
-        bankTitle.setVisibility(linked ? View.VISIBLE : View.GONE);
-        bankHint.setVisibility(rowsShown);
-        bankRows.setVisibility(rowsShown);
-        refreshBanks.setVisibility(linked ? View.VISIBLE : View.GONE);
-        banksLabel.setVisibility(rows ? View.GONE : View.VISIBLE);
-        banks.setVisibility(rows ? View.GONE : View.VISIBLE);
-        saveBanks.setVisibility(rows ? View.GONE : View.VISIBLE);
+        bankRows.setVisibility(rows ? View.VISIBLE : View.GONE);
+        fallback.setVisibility(rows ? View.GONE : View.VISIBLE);
+        if (rows) {
+            showBankRows();
+        }
+
         boolean sms = linked && hasReceiveAccess();
         boolean background = linked && runsInBackground();
-        String auto;
-        if (!linked) {
-            auto = "";
-        } else if (sms && background) {
-            auto = "Automatic sending: on. New bank SMS go to Wealth as they arrive.";
+        if (sms && background) {
+            chip(autoChip, "On", Ui.GREEN_SOFT, Ui.GREEN);
+            autoText.setText("New bank SMS go to Wealth as they arrive.");
         } else if (!sms) {
-            auto = "Automatic sending: off. SMS access is not allowed, so new bank SMS are not seen.";
+            chip(autoChip, "Off", 0xFFFEE2E2, Ui.RED);
+            autoText.setText("SMS access is not allowed, so new bank SMS are not seen.");
         } else {
-            auto = "Automatic sending: may stop. The phone limits this app in the background. Allow it below; on OnePlus, Oppo and Xiaomi also turn on Auto-launch in the app info.";
+            chip(autoChip, "May stop", Ui.AMBER_SOFT, Ui.AMBER);
+            autoText.setText("The phone limits this app in the background. Allow it below; on OnePlus, Oppo and Xiaomi also turn on Auto-launch in the app info.");
         }
         String seen = Config.lastSeen(this);
-        autoStatus.setText(seen.isEmpty() ? auto : auto + "\n" + seen);
-        autoStatus.setVisibility(linked ? View.VISIBLE : View.GONE);
+        seenValue.setText(seen.isEmpty() ? "None yet" : seen.replaceFirst("^Last SMS seen at ", ""));
+        String sync = Config.lastSync(this);
+        syncValue.setText(sync.isEmpty() ? "Not run yet" : sync.replaceFirst("^Catch-up at ", ""));
+        long minutes = Config.syncMinutes(this);
+        intervalTitle.setText(minutes == 0 ? "Catch-up is off" : "Catch-up every " + intervalText(minutes));
         allowSms.setVisibility(linked && !sms ? View.VISIBLE : View.GONE);
         allowBackground.setVisibility(linked && sms && !background ? View.VISIBLE : View.GONE);
-        long minutes = Config.syncMinutes(this);
-        syncInterval.setText(minutes == 0 ? "Timed catch-up: off (tap to turn on)" : "Timed catch-up: every " + intervalText(minutes) + " (tap to change)");
-        syncInterval.setVisibility(linked ? View.VISIBLE : View.GONE);
-        String sync = Config.lastSync(this);
-        syncStatus.setText(sync);
-        syncStatus.setVisibility(linked && !sync.isEmpty() ? View.VISIBLE : View.GONE);
+        notifyToggle.setText(Config.notify(this) ? "Notifications: on (tap to turn off)" : "Notifications: off (tap to turn on)");
+
         if (message != null) {
             Config.setLast(this, message);
         }
         last.setText(Config.last(this));
+        last.setVisibility(Config.last(this).isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private TextView text(String value, int size, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        if (bold) {
-            view.setTypeface(view.getTypeface(), android.graphics.Typeface.BOLD);
-        }
-        view.setPadding(0, dp(6), 0, dp(6));
-        return view;
-    }
-
-    private Button button(String label) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        return button;
+    private void chip(TextView view, String label, int fill, int color) {
+        view.setText(label);
+        view.setTextColor(color);
+        view.setBackground(Ui.rounded(fill, 0, 999, this));
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return Ui.dp(this, value);
     }
 }
