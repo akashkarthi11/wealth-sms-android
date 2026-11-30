@@ -32,12 +32,17 @@ public class SyncJob extends JobService {
             scheduler.cancel(JOB_ID);
             return;
         }
-        JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJob.class))
-                .setPeriodic(minutes * 60 * 1000)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPersisted(true)
-                .build();
-        scheduler.schedule(job);
+        try {
+            JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJob.class))
+                    .setPeriodic(Math.max(minutes, 15) * 60 * 1000)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true)
+                    .build();
+            scheduler.schedule(job);
+        } catch (RuntimeException e) {
+            // A phone that refuses the job keeps the instant sending and the manual catch-up; the screen is never taken down for it.
+            Config.setLastSync(context, "The timed catch-up could not be scheduled on this phone.");
+        }
     }
 
     @Override
