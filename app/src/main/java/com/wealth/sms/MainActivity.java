@@ -369,7 +369,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // One block per bank: its name, chips for the sender names (own suggestions marked waiting), and a field to add one.
+    // One tile per bank: an initial badge, the name, the sender names as wrapped chips (own suggestions marked waiting) and an "+ Add" chip that opens a dialog.
     private void showBankRows() {
         bankRows.removeAllViews();
         JSONArray banksNow = Config.wealthBanks(this);
@@ -381,60 +381,81 @@ public class MainActivity extends Activity {
             String bank = item.optString("bank");
             JSONArray senders = item.optJSONArray("senders");
             JSONArray pending = item.optJSONArray("pending");
-            bankRows.addView(Ui.divider(this));
-            TextView name = Ui.text(this, bank, 14, Ui.TEXT, true);
-            name.setPadding(0, dp(6), 0, 0);
-            bankRows.addView(name);
-            LinearLayout chips = new LinearLayout(this);
-            chips.setOrientation(LinearLayout.HORIZONTAL);
-            chips.setGravity(Gravity.CENTER_VERTICAL);
-            android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(this);
-            chipScroll.setHorizontalScrollBarEnabled(false);
-            chipScroll.addView(chips);
-            int shown = 0;
-            for (int j = 0; senders != null && j < senders.length(); j++) {
+            int count = senders == null ? 0 : senders.length();
+
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setPadding(dp(12), dp(12), dp(12), dp(12));
+            tile.setBackground(Ui.rounded(Ui.FIELD, Ui.LINE, 12, this));
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tileParams.topMargin = dp(10);
+            tile.setLayoutParams(tileParams);
+
+            LinearLayout head = Ui.row(this);
+            TextView badge = Ui.text(this, bank.isEmpty() ? "?" : bank.substring(0, 1).toUpperCase(java.util.Locale.ROOT), 14, Ui.BLUE, true);
+            badge.setGravity(Gravity.CENTER);
+            badge.setBackground(Ui.rounded(Ui.BLUE_SOFT, 0, 999, this));
+            LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(dp(34), dp(34));
+            badgeParams.rightMargin = dp(10);
+            badge.setLayoutParams(badgeParams);
+            head.addView(badge);
+            LinearLayout names = new LinearLayout(this);
+            names.setOrientation(LinearLayout.VERTICAL);
+            names.setLayoutParams(Ui.grow());
+            names.addView(Ui.text(this, bank, 14, Ui.TEXT, true));
+            names.addView(Ui.text(this, count == 0 ? "No sender name yet" : count == 1 ? "1 sender name" : count + " sender names", 12, Ui.MUTED, false));
+            head.addView(names);
+            tile.addView(head);
+
+            FlowLayout chips = new FlowLayout(this);
+            chips.setPadding(0, dp(6), 0, 0);
+            for (int j = 0; j < count; j++) {
                 String sender = senders.optString(j);
                 boolean waiting = false;
                 for (int k = 0; pending != null && k < pending.length(); k++) {
                     waiting |= sender.equals(pending.optString(k));
                 }
                 chips.addView(waiting ? Ui.chip(this, sender + " · waiting", Ui.AMBER_SOFT, Ui.AMBER) : Ui.chip(this, sender, Ui.CHIP, Ui.CHIP_TEXT));
-                shown++;
             }
-            if (shown == 0) {
-                bankRows.addView(Ui.body(this, "No sender name yet. Add the id your bank's SMS come from."));
-            } else {
-                bankRows.addView(chipScroll);
-            }
-            LinearLayout line = Ui.row(this);
-            line.setPadding(0, dp(10), 0, 0);
-            EditText field = Ui.field(this, "Add a sender name, e.g. HDFCBK");
-            LinearLayout.LayoutParams fieldParams = Ui.grow();
-            fieldParams.rightMargin = dp(8);
-            field.setLayoutParams(fieldParams);
-            line.addView(field);
-            Button add = Ui.small(this, "Add");
-            add.setMinHeight(dp(44));
-            add.setMinimumHeight(dp(44));
-            add.setOnClickListener(v -> suggestNow(bank, field.getText().toString(), add));
-            line.addView(add);
-            bankRows.addView(line);
+            TextView add = Ui.chip(this, "+ Add", android.graphics.Color.TRANSPARENT, Ui.BLUE);
+            add.setBackground(Ui.rounded(android.graphics.Color.TRANSPARENT, Ui.LINE_STRONG, 999, this));
+            add.setMinHeight(dp(32));
+            add.setGravity(Gravity.CENTER);
+            add.setOnClickListener(v -> askSender(bank));
+            chips.addView(add);
+            tile.addView(chips);
+            bankRows.addView(tile);
         }
         banks.setText(Config.banks(this));
     }
 
-    private void suggestNow(String bank, String sender, Button add) {
+    // A dialog to type a sender name for one bank; the name is read on this phone at once and shared once an admin approves it.
+    private void askSender(String bank) {
+        EditText input = Ui.field(this, "Sender id part, e.g. HDFCBK");
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
+        holder.setPadding(dp(20), dp(8), dp(20), 0);
+        holder.addView(input);
+        new AlertDialog.Builder(this)
+                .setTitle("Add a sender name for " + bank)
+                .setMessage("The part of the sender id the bank's SMS come from, for example HDFCBK in VM-HDFCBK-S. 2 to 20 letters, digits or dashes.")
+                .setView(holder)
+                .setPositiveButton("Add", (dialog, which) -> suggestNow(bank, input.getText().toString()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void suggestNow(String bank, String sender) {
         String name = sender.trim().toUpperCase(java.util.Locale.ROOT);
         if (name.isEmpty()) {
             refresh("Type the sender name first (the part of the sender id, for example HDFCBK).");
             return;
         }
-        add.setEnabled(false);
+        refresh("Adding " + name + " for " + bank + "…");
         new Thread(() -> {
             String[] error = new String[1];
             JSONObject updated = Sender.suggest(this, bank, name, error);
             runOnUiThread(() -> {
-                add.setEnabled(true);
                 if (updated == null) {
                     refresh("Could not add " + name + ": " + error[0]);
                     return;
