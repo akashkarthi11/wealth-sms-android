@@ -88,8 +88,9 @@ public class SyncJob extends JobService {
                 new String[] { String.valueOf(since) }, "date ASC")) {
             while (cursor != null && cursor.moveToNext()) {
                 String sender = cursor.getString(0);
-                if (Config.isBank(context, sender)) {
-                    long at = cursor.getLong(2);
+                long at = cursor.getLong(2);
+                // Only bank SMS the receiver did not already send; Wealth would skip them anyway, but not sending them saves the data and the battery.
+                if (Config.isBank(context, sender) && !Config.wasSent(context, String.valueOf(at))) {
                     found.add(new Msg(String.valueOf(at), sender, cursor.getString(1), at));
                 }
             }

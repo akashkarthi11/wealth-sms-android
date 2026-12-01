@@ -44,6 +44,7 @@ final class Sender {
             Result result = push(context, batch);
             if (result.ok) {
                 sentOk += batch.size();
+                Config.markSent(context, batch);
                 outcome = result;
                 index += batch.size();
                 continue;

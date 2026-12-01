@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private Button allowBackground;
     private Button notifyToggle;
     private LinearLayout banksCard;
+    private String shownBanks = "";
     private LinearLayout bankRows;
     private Button refreshBanks;
     private LinearLayout fallback;
@@ -611,10 +612,13 @@ public class MainActivity extends Activity {
         banksCard.setVisibility(linked ? View.VISIBLE : View.GONE);
         catchCard.setVisibility(linked ? View.VISIBLE : View.GONE);
 
-        boolean rows = linked && Config.wealthBanks(this).length() > 0;
+        String banksJson = Config.wealthBanks(this).toString();
+        boolean rows = linked && !"[]".equals(banksJson);
         bankRows.setVisibility(rows ? View.VISIBLE : View.GONE);
         fallback.setVisibility(rows ? View.GONE : View.VISIBLE);
-        if (rows) {
+        // The tiles are rebuilt only when the bank list changed, not on every refresh.
+        if (rows && !banksJson.equals(shownBanks)) {
+            shownBanks = banksJson;
             showBankRows();
         }
 

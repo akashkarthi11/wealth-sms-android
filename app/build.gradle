@@ -34,7 +34,10 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 shrinks and optimises the release build; the manifest keeps the activity, services and receivers.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }

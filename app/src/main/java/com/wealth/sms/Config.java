@@ -211,6 +211,26 @@ final class Config {
         return prefs(context).getString("queue", "[]");
     }
 
+    // The ids (arrival times) of the last 200 SMS Wealth took, so the timed catch-up does not send them a second time.
+    static void markSent(Context context, java.util.List<Msg> messages) {
+        String[] old = prefs(context).getString("sentIds", "").split(",");
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (Msg message : messages) {
+            ids.add(message.id);
+        }
+        for (String id : old) {
+            if (!id.isEmpty() && ids.size() < 200) {
+                ids.add(id);
+            }
+        }
+        prefs(context).edit().putString("sentIds", String.join(",", ids)).apply();
+    }
+
+    static boolean wasSent(Context context, String id) {
+        String sent = prefs(context).getString("sentIds", "");
+        return !sent.isEmpty() && ("," + sent + ",").contains("," + id + ",");
+    }
+
     static void setQueue(Context context, String json) {
         prefs(context).edit().putString("queue", json).apply();
     }
