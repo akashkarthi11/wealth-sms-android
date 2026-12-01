@@ -45,6 +45,7 @@ public class SmsReceiver extends BroadcastReceiver {
             try {
                 Sender.Result result = Sender.sendOrQueue(app, messages);
                 Config.setLast(app, result.text);
+                Config.amendLastSeen(app, result.text);
                 if (result.ok) {
                     Notify.sent(app, "Bank SMS from " + sender + ". " + result.text);
                 }

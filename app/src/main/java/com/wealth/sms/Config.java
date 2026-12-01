@@ -120,8 +120,31 @@ final class Config {
         return prefs(context).getString("lastSeen", "");
     }
 
+    // Records a new SMS seen; the last eight lines are kept (newest first) so a missed message can be traced. Never the SMS text.
     static void setLastSeen(Context context, String text) {
-        prefs(context).edit().putString("lastSeen", text).apply();
+        String log = prefs(context).getString("seenLog", "");
+        String[] lines = log.isEmpty() ? new String[0] : log.split("\n");
+        StringBuilder next = new StringBuilder(text);
+        for (int i = 0; i < Math.min(lines.length, 7); i++) {
+            next.append('\n').append(lines[i]);
+        }
+        prefs(context).edit().putString("lastSeen", text).putString("seenLog", next.toString()).apply();
+    }
+
+    // Completes the newest line with what Wealth answered.
+    static void amendLastSeen(Context context, String suffix) {
+        String log = prefs(context).getString("seenLog", "");
+        if (log.isEmpty()) {
+            return;
+        }
+        int end = log.indexOf('\n');
+        String first = (end < 0 ? log : log.substring(0, end)) + " " + suffix;
+        String rest = end < 0 ? "" : log.substring(end);
+        prefs(context).edit().putString("lastSeen", first).putString("seenLog", first + rest).apply();
+    }
+
+    static String seenLog(Context context) {
+        return prefs(context).getString("seenLog", "");
     }
 
     // How often the timed catch-up reads the inbox, in minutes (0 = off): 1 to 14 by the Watcher timer, 15 and up by a periodic job.

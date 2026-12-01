@@ -165,6 +165,7 @@ public class MainActivity extends Activity {
         factsParams.topMargin = dp(12);
         facts.setLayoutParams(factsParams);
         seenValue = fact(facts, "Last SMS seen");
+        seenValue.setOnClickListener(v -> showSeenLog());
         syncValue = fact(facts, "Last catch-up");
         autoCard.addView(facts);
 
@@ -513,6 +514,16 @@ public class MainActivity extends Activity {
                     refresh(next == 0 ? "Timed catch-up is off." : "Timed catch-up every " + intervalText(next) + ".");
                 })
                 .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // The last eight SMS the app saw, newest first, with what became of each: tap "Last SMS seen" to open it.
+    private void showSeenLog() {
+        String log = Config.seenLog(this);
+        new AlertDialog.Builder(this)
+                .setTitle("Recent SMS seen")
+                .setMessage(log.isEmpty() ? "No SMS seen yet." : log.replace("Last SMS seen at ", "").replace("\n", "\n\n"))
+                .setPositiveButton("Close", null)
                 .show();
     }
 
