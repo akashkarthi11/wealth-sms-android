@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private Button allowBackground;
     private Button notifyToggle;
     private LinearLayout banksCard;
+    private LinearLayout foundRows;
     private String shownBanks = "";
     private LinearLayout bankRows;
     private Button refreshBanks;
@@ -231,7 +232,10 @@ public class MainActivity extends Activity {
         refreshBanks.setOnClickListener(v -> fetchBanksNow());
         head.addView(refreshBanks);
         banksCard.addView(head);
-        banksCard.addView(Ui.body(this, "The sender names read for each bank are shared by Wealth. Add one if your bank sends under another id: it works on this phone at once and for everyone once approved."));
+        banksCard.addView(Ui.body(this, "The sender names read for each bank are shared by Wealth. Add one if your bank sends under another id: it works on this phone at once and for everyone once approved. A new sender whose SMS look like bank alerts is found by itself and offered here."));
+        foundRows = new LinearLayout(this);
+        foundRows.setOrientation(LinearLayout.VERTICAL);
+        banksCard.addView(foundRows);
         bankRows = new LinearLayout(this);
         bankRows.setOrientation(LinearLayout.VERTICAL);
         banksCard.addView(bankRows);
@@ -369,6 +373,76 @@ public class MainActivity extends Activity {
                 refresh(fetched.length() == 0 ? "No bank accounts in Wealth yet. Add them on Banks, then refresh here." : fetched.length() + " banks read from Wealth.");
             });
         }).start();
+    }
+
+    // One amber tile per sender found by the receiver: its name and the bank word from the text, with Add (choose the bank) and Not a bank.
+    private void showFoundRows() {
+        foundRows.removeAllViews();
+        JSONArray found = Config.foundSenders(this);
+        for (int i = 0; i < found.length(); i++) {
+            JSONObject item = found.optJSONObject(i);
+            if (item == null) {
+                continue;
+            }
+            String name = item.optString("sender");
+            String hint = item.optString("hint");
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setPadding(dp(12), dp(12), dp(12), dp(12));
+            tile.setBackground(Ui.rounded(Ui.AMBER_SOFT, Ui.AMBER, 12, this));
+            LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tileParams.topMargin = dp(10);
+            tile.setLayoutParams(tileParams);
+            tile.addView(Ui.text(this, "New sender found: " + name, 14, Ui.TEXT, true));
+            tile.addView(Ui.body(this, (hint.isEmpty() ? "Its SMS look like bank alerts." : "Its SMS look like alerts from " + hint + ".") + " Add it to a bank to read them from now on."));
+            LinearLayout actions = Ui.row(this);
+            actions.setPadding(0, dp(10), 0, 0);
+            Button add = Ui.small(this, "Add to a bank");
+            add.setOnClickListener(v -> chooseBankFor(name, hint));
+            actions.addView(add);
+            Button ignore = Ui.danger(this, "Not a bank");
+            LinearLayout.LayoutParams ignoreParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ignoreParams.leftMargin = dp(8);
+            ignore.setLayoutParams(ignoreParams);
+            ignore.setOnClickListener(v -> {
+                Config.ignoreSender(this, name);
+                refresh(name + " will not be offered again.");
+            });
+            actions.addView(ignore);
+            tile.addView(actions);
+            foundRows.addView(tile);
+        }
+    }
+
+    // Which of the user's banks a found sender belongs to; the bank whose name shares a word with the text's bank word is listed first.
+    private void chooseBankFor(String name, String hint) {
+        JSONArray banksNow = Config.wealthBanks(this);
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int i = 0; i < banksNow.length(); i++) {
+            JSONObject item = banksNow.optJSONObject(i);
+            String bank = item == null ? "" : item.optString("bank");
+            if (!bank.isEmpty()) {
+                String first = hint.isEmpty() ? "" : hint.split(" ")[0].toLowerCase(java.util.Locale.ROOT);
+                if (!first.isEmpty() && bank.toLowerCase(java.util.Locale.ROOT).contains(first)) {
+                    names.add(0, bank);
+                } else {
+                    names.add(bank);
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            refresh("Wealth gave no banks yet. Tap Refresh, or add the bank in Wealth first.");
+            return;
+        }
+        String[] items = names.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Add " + name + " to which bank?")
+                .setItems(items, (dialog, which) -> {
+                    Config.removeFound(this, name);
+                    suggestNow(items[which], name);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // One tile per bank: an initial badge, the name, the sender names as wrapped chips (own suggestions marked waiting) and an "+ Add" chip that opens a dialog.
@@ -613,13 +687,19 @@ public class MainActivity extends Activity {
         catchCard.setVisibility(linked ? View.VISIBLE : View.GONE);
 
         String banksJson = Config.wealthBanks(this).toString();
+        String foundJson = Config.foundSenders(this).toString();
         boolean rows = linked && !"[]".equals(banksJson);
         bankRows.setVisibility(rows ? View.VISIBLE : View.GONE);
+        foundRows.setVisibility(linked && !"[]".equals(foundJson) ? View.VISIBLE : View.GONE);
         fallback.setVisibility(rows ? View.GONE : View.VISIBLE);
-        // The tiles are rebuilt only when the bank list changed, not on every refresh.
-        if (rows && !banksJson.equals(shownBanks)) {
-            shownBanks = banksJson;
-            showBankRows();
+        // The tiles are rebuilt only when the bank list or the found senders changed, not on every refresh.
+        String key = banksJson + "|" + foundJson;
+        if (!key.equals(shownBanks)) {
+            shownBanks = key;
+            showFoundRows();
+            if (rows) {
+                showBankRows();
+            }
         }
 
         boolean sms = linked && hasReceiveAccess();

@@ -235,6 +235,91 @@ final class Config {
         prefs(context).edit().putString("queue", json).apply();
     }
 
+    private static final java.util.regex.Pattern DLT_SENDER = java.util.regex.Pattern.compile("^(?:[A-Z]{2}-)?([A-Z0-9]{6})(?:-[A-Z])?$");
+    private static final java.util.regex.Pattern BANK_TEXT = java.util.regex.Pattern.compile("(?i)(?:rs\\.?|inr|₹)\\s*[\\d,]+(?:\\.\\d{1,2})?.*?(?:debited|credited|spent|withdrawn|received|deposited|a/c|acct|account)|(?:debited|credited|spent|withdrawn|received|deposited|a/c|acct|account).*?(?:rs\\.?|inr|₹)\\s*[\\d,]+");
+    private static final java.util.regex.Pattern BANK_WORD = java.util.regex.Pattern.compile("\\b(Bank of [A-Z][a-z]+|[A-Z][A-Za-z]+ (?:Bank|SFB))\\b");
+
+    // The six-letter name in a bank-style sender id (UNTBNK in JM-UNTBNK-S), or null for a phone number or anything else.
+    static String senderName(String sender) {
+        if (sender == null) {
+            return null;
+        }
+        java.util.regex.Matcher matcher = DLT_SENDER.matcher(sender.trim().toUpperCase(Locale.ROOT));
+        return matcher.matches() && !matcher.group(1).chars().allMatch(Character::isDigit) ? matcher.group(1) : null;
+    }
+
+    // Whether an SMS text reads like a bank transaction: an amount next to debited, credited, received or an account word.
+    static boolean looksLikeBank(String body) {
+        return body != null && BANK_TEXT.matcher(body.replaceAll("\\s+", " ")).find();
+    }
+
+    // A bank name written in the text ("Unity Bank", "Bank of India", "Unity SFB"), or "".
+    static String bankWord(String body) {
+        if (body == null) {
+            return "";
+        }
+        java.util.regex.Matcher matcher = BANK_WORD.matcher(body);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
+    // Unknown senders whose SMS looked like bank alerts, newest first (at most 20): the sender name, the bank word from the text and when. Never the text.
+    static JSONArray foundSenders(Context context) {
+        try {
+            return new JSONArray(prefs(context).getString("found", "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    // Records a found sender; false when it was already listed or was marked not a bank.
+    static boolean addFound(Context context, String name, String hint) {
+        if (isIgnored(context, name)) {
+            return false;
+        }
+        JSONArray now = foundSenders(context);
+        for (int i = 0; i < now.length(); i++) {
+            JSONObject item = now.optJSONObject(i);
+            if (item != null && name.equals(item.optString("sender"))) {
+                return false;
+            }
+        }
+        JSONArray next = new JSONArray();
+        try {
+            next.put(new JSONObject().put("sender", name).put("hint", hint).put("at", System.currentTimeMillis()));
+        } catch (JSONException e) {
+            return false;
+        }
+        for (int i = 0; i < now.length() && next.length() < 20; i++) {
+            next.put(now.opt(i));
+        }
+        prefs(context).edit().putString("found", next.toString()).apply();
+        return true;
+    }
+
+    static void removeFound(Context context, String name) {
+        JSONArray now = foundSenders(context);
+        JSONArray next = new JSONArray();
+        for (int i = 0; i < now.length(); i++) {
+            JSONObject item = now.optJSONObject(i);
+            if (item != null && !name.equals(item.optString("sender"))) {
+                next.put(item);
+            }
+        }
+        prefs(context).edit().putString("found", next.toString()).apply();
+    }
+
+    // A sender the user said is not a bank is never offered again.
+    static void ignoreSender(Context context, String name) {
+        removeFound(context, name);
+        String ignored = prefs(context).getString("ignored", "");
+        prefs(context).edit().putString("ignored", ignored.isEmpty() ? name : ignored + "," + name).apply();
+    }
+
+    static boolean isIgnored(Context context, String name) {
+        String ignored = prefs(context).getString("ignored", "");
+        return !ignored.isEmpty() && ("," + ignored + ",").contains("," + name + ",");
+    }
+
     // Only SMS whose sender name holds one of the chosen bank names (letters, any case) are read or sent.
     static boolean isBank(Context context, String sender) {
         if (sender == null) {

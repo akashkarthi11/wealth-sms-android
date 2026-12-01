@@ -25,6 +25,15 @@ final class Notify {
     }
 
     static void sent(Context context, String text) {
+        show(context, ID, "Sent to Wealth", text);
+    }
+
+    // A new sender whose SMS look like bank alerts: one tap opens the app to add it to a bank.
+    static void found(Context context, String name, String hint) {
+        show(context, ID + 1, "New bank sender found", "SMS from " + name + (hint.isEmpty() ? "" : " (" + hint + ")") + " look like bank alerts. Open Wealth SMS to add it.");
+    }
+
+    private static void show(Context context, int id, String title, String text) {
         if (!allowed(context) || !Config.notify(context)) {
             return;
         }
@@ -42,12 +51,12 @@ final class Notify {
         Notification.Builder builder = android.os.Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
         Notification notification = builder
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Sent to Wealth")
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build();
-        manager.notify(ID, notification);
+        manager.notify(id, notification);
     }
 }

@@ -25,17 +25,24 @@ public class SmsReceiver extends BroadcastReceiver {
         }
         String sender = parts[0].getOriginatingAddress();
         String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date());
-        if (!Config.isBank(context, sender)) {
-            Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": not a bank name, ignored.");
-            return;
-        }
-        Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": sent to Wealth.");
         StringBuilder body = new StringBuilder();
         for (SmsMessage part : parts) {
             if (part != null && part.getMessageBody() != null) {
                 body.append(part.getMessageBody());
             }
         }
+        if (!Config.isBank(context, sender)) {
+            // An unknown sender whose text reads like a bank alert is remembered by its sender id (never the text) and offered on the screen.
+            String name = Config.senderName(sender);
+            if (name != null && Config.looksLikeBank(body.toString()) && Config.addFound(context, name, Config.bankWord(body.toString()))) {
+                Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": looks like a bank alert from a new sender. Open the app to add it.");
+                Notify.found(context, name, Config.bankWord(body.toString()));
+            } else {
+                Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": not a bank name, ignored.");
+            }
+            return;
+        }
+        Config.setLastSeen(context, "Last SMS seen at " + when + " from " + sender + ": sent to Wealth.");
         long at = parts[0].getTimestampMillis();
         final Context app = context.getApplicationContext();
         final List<Msg> messages = new ArrayList<>();

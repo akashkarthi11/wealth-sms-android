@@ -13,6 +13,7 @@ A small app that sends your **bank SMS** to Wealth, so they are read into transa
 2. In Wealth open **Connections > SMS (phone app)**, tap **Connect a phone**, copy the link (or open it on the phone and tap Open in the Wealth SMS app).
 3. Open the app, paste the code, tap **Connect**, allow SMS access.
 4. Optional: **Send the last 30 days of bank SMS**. Wealth skips any it already has.
+5. A new bank is found by itself: an SMS from an unknown sender id whose text reads like a bank alert (an amount with debited, credited or an account) is noted by its sender id only, with a notification. The Banks card then offers **Add to a bank** (one tap, the bank named in the text listed first) or **Not a bank**.
 
 To stop: tap **Disconnect** in Wealth (the code stops working at once) and in the app.
 

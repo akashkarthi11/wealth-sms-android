@@ -90,8 +90,17 @@ public class SyncJob extends JobService {
                 String sender = cursor.getString(0);
                 long at = cursor.getLong(2);
                 // Only bank SMS the receiver did not already send; Wealth would skip them anyway, but not sending them saves the data and the battery.
-                if (Config.isBank(context, sender) && !Config.wasSent(context, String.valueOf(at))) {
-                    found.add(new Msg(String.valueOf(at), sender, cursor.getString(1), at));
+                if (Config.isBank(context, sender)) {
+                    if (!Config.wasSent(context, String.valueOf(at))) {
+                        found.add(new Msg(String.valueOf(at), sender, cursor.getString(1), at));
+                    }
+                } else {
+                    // An unknown sender whose text reads like a bank alert is offered on the screen (sender id only).
+                    String name = Config.senderName(sender);
+                    String body = cursor.getString(1);
+                    if (name != null && Config.looksLikeBank(body) && Config.addFound(context, name, Config.bankWord(body))) {
+                        Notify.found(context, name, Config.bankWord(body));
+                    }
                 }
             }
         } catch (Exception e) {
