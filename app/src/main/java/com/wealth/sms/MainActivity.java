@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private LinearLayout autoCard;
     private TextView autoChip;
     private TextView autoText;
+    private LinearLayout waitingRow;
+    private TextView waitingText;
+    private Button sendWaiting;
     private TextView seenValue;
     private TextView syncValue;
     private TextView intervalTitle;
@@ -170,6 +173,21 @@ public class MainActivity extends Activity {
         seenValue.setOnClickListener(v -> showSeenLog());
         syncValue = fact(facts, "Last catch-up");
         autoCard.addView(facts);
+
+        // Shown only while SMS wait after a failed push: how many, and a button to push them by hand.
+        waitingRow = Ui.row(this);
+        waitingRow.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams waitingParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        waitingParams.topMargin = dp(10);
+        waitingRow.setLayoutParams(waitingParams);
+        waitingRow.setBackground(Ui.rounded(Ui.AMBER_SOFT, Ui.AMBER, 12, this));
+        waitingText = Ui.text(this, "", 13, Ui.TEXT, false);
+        waitingText.setLayoutParams(Ui.grow());
+        waitingRow.addView(waitingText);
+        sendWaiting = Ui.small(this, "Send now");
+        sendWaiting.setOnClickListener(v -> sendWaitingNow());
+        waitingRow.addView(sendWaiting);
+        autoCard.addView(waitingRow);
 
         LinearLayout intervalRow = Ui.row(this);
         intervalRow.setPadding(0, dp(12), 0, 0);
@@ -563,6 +581,27 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Pushes the waiting SMS by hand and reports Wealth's answer.
+    private void sendWaitingNow() {
+        sendWaiting.setEnabled(false);
+        refresh("Sending the waiting SMS…");
+        new Thread(() -> {
+            Sender.Result result = Sender.sendOrQueue(this, new java.util.ArrayList<>());
+            runOnUiThread(() -> {
+                sendWaiting.setEnabled(true);
+                refresh(result.ok ? "Sent. " + result.text : "Still waiting: " + result.text);
+            });
+        }).start();
+    }
+
+    private static int queued(android.content.Context context) {
+        try {
+            return new JSONArray(Config.queue(context)).length();
+        } catch (org.json.JSONException e) {
+            return 0;
+        }
+    }
+
     // Asks for the interval in minutes: 0 turns the catch-up off, 1 to 14 runs the Watcher timer (with its ongoing notification), 15 to 1440 a periodic job. The catch-up needs to read older SMS, asked for once.
     private void cycleInterval() {
         EditText input = Ui.field(this, "Minutes, 1 to 1440 (0 = off)");
@@ -728,6 +767,9 @@ public class MainActivity extends Activity {
         syncValue.setText(sync.isEmpty() ? "Not run yet" : sync.replaceFirst("^Catch-up at ", ""));
         long minutes = Config.syncMinutes(this);
         intervalTitle.setText(minutes == 0 ? "Catch-up is off" : "Catch-up every " + intervalText(minutes));
+        int waiting = linked ? queued(this) : 0;
+        waitingRow.setVisibility(waiting > 0 ? View.VISIBLE : View.GONE);
+        waitingText.setText(waiting == 1 ? "1 bank SMS is waiting to send." : waiting + " bank SMS are waiting to send.");
         allowSms.setVisibility(linked && !sms ? View.VISIBLE : View.GONE);
         allowBackground.setVisibility(linked && sms && !background ? View.VISIBLE : View.GONE);
         notifyToggle.setText(Config.notify(this) ? "Notifications: on (tap to turn off)" : "Notifications: off (tap to turn on)");
