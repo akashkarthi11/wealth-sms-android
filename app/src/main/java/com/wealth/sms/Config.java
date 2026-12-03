@@ -164,6 +164,19 @@ final class Config {
         prefs(context).edit().putLong("lastSyncAt", at).apply();
     }
 
+    // The newest build GitHub reported and when it was asked (at most once a day).
+    static int latestBuild(Context context) {
+        return prefs(context).getInt("latestBuild", 0);
+    }
+
+    static long updateCheckedAt(Context context) {
+        return prefs(context).getLong("updateCheckedAt", 0);
+    }
+
+    static void setLatestBuild(Context context, int build, long at) {
+        prefs(context).edit().putInt("latestBuild", build).putLong("updateCheckedAt", at).apply();
+    }
+
     static String lastSync(Context context) {
         return prefs(context).getString("lastSync", "");
     }

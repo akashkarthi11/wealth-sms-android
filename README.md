@@ -39,6 +39,7 @@ The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_UR
 
 - GitHub signs every build with the project's release key (secrets set 2026-11-30) from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The keystore itself is never in git. Without the secrets the build falls back to the debug key and the run shows a warning.
 - `versionCode` is the GitHub run number, so each build installs over the previous one; `versionName` is `1.1.<run>`.
+- The app asks GitHub once a day for the newest build (a plain read of the public release notes, nothing about the phone is sent) and shows "Build N is available" with an Install button; tap the version line at the bottom to check at once.
 - First run shows a consent notice with the privacy policy (`<your Wealth>/privacy`) before any permission is asked. `RECEIVE_SMS` is asked at connect time; `READ_SMS` only when you tap **Send the last 30 days**.
 - Play Protect still warns for an SMS-reading app installed outside the Play Store. `PLAY-PROTECT-APPEAL.md` has the form and the text to send so the warning is lifted for this signing key.
 

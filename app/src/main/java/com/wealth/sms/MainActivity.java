@@ -3,7 +3,9 @@ package com.wealth.sms;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.provider.Telephony;
@@ -39,6 +41,8 @@ public class MainActivity extends Activity {
     private LinearLayout waitingRow;
     private TextView waitingText;
     private Button sendWaiting;
+    private LinearLayout updateRow;
+    private TextView updateText;
     private TextView seenValue;
     private TextView syncValue;
     private TextView intervalTitle;
@@ -81,9 +85,25 @@ public class MainActivity extends Activity {
         last.setPadding(0, dp(14), 0, 0);
         root.addView(last);
 
-        TextView about = Ui.text(this, "Wealth SMS " + BuildConfig.VERSION_NAME + " · Privacy policy: " + privacyUrl(), 12, Ui.MUTED, false);
+        updateRow = Ui.row(this);
+        updateRow.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams updateParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        updateParams.topMargin = dp(14);
+        updateRow.setLayoutParams(updateParams);
+        updateRow.setBackground(Ui.rounded(Ui.AMBER_SOFT, Ui.AMBER, 12, this));
+        updateText = Ui.text(this, "", 13, Ui.TEXT, false);
+        updateText.setLayoutParams(Ui.grow());
+        updateRow.addView(updateText);
+        Button install = Ui.small(this, "Install");
+        install.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Update.APK_URL))));
+        updateRow.addView(install);
+        updateRow.setVisibility(View.GONE);
+        root.addView(updateRow);
+
+        TextView about = Ui.text(this, "Wealth SMS " + BuildConfig.VERSION_NAME + " · Privacy policy: " + privacyUrl() + " · Tap to check for an update", 12, Ui.MUTED, false);
         about.setGravity(Gravity.CENTER_HORIZONTAL);
         about.setPadding(0, dp(20), 0, 0);
+        about.setOnClickListener(v -> checkUpdate(true));
         root.addView(about);
 
         ScrollView scroll = new ScrollView(this);
@@ -354,6 +374,7 @@ public class MainActivity extends Activity {
         super.onResume();
         refresh(null);
         SyncJob.schedule(this);
+        checkUpdate(false);
         if (Config.linked(this) && Config.banksStale(this)) {
             fetchBanksNow();
         }
@@ -582,6 +603,31 @@ public class MainActivity extends Activity {
     }
 
     // Pushes the waiting SMS by hand and reports Wealth's answer.
+    // Shows "Build N is available" when GitHub knows a newer build; asked at most once a day unless forced from the version line.
+    private void checkUpdate(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && now - Config.updateCheckedAt(this) < Update.CHECK_EVERY) {
+            showUpdate(Config.latestBuild(this), false);
+            return;
+        }
+        new Thread(() -> {
+            int latest = Update.latestBuild();
+            if (latest > 0) {
+                Config.setLatestBuild(this, latest, now);
+            }
+            runOnUiThread(() -> showUpdate(latest > 0 ? latest : Config.latestBuild(this), force));
+        }).start();
+    }
+
+    private void showUpdate(int latest, boolean tell) {
+        boolean newer = latest > BuildConfig.VERSION_CODE;
+        updateText.setText("Build " + latest + " is available (this phone has build " + BuildConfig.VERSION_CODE + "). Installing keeps the link and settings.");
+        updateRow.setVisibility(newer ? View.VISIBLE : View.GONE);
+        if (tell) {
+            refresh(latest == 0 ? "GitHub could not be reached to check for an update." : newer ? "A newer build is available, see above." : "This is the newest build (" + latest + ").");
+        }
+    }
+
     private void sendWaitingNow() {
         sendWaiting.setEnabled(false);
         refresh("Sending the waiting SMS…");
