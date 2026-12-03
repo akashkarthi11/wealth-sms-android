@@ -94,7 +94,7 @@ final class Sender {
             connection = (HttpURLConnection) new URL(server + "/api/sms-ingest/push").openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
+            connection.setReadTimeout(65000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setFixedLengthStreamingMode(data.length);
@@ -164,7 +164,7 @@ final class Sender {
             connection = (HttpURLConnection) new URL(server + path).openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
+            connection.setReadTimeout(65000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setFixedLengthStreamingMode(data.length);
