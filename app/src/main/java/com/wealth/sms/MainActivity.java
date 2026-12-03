@@ -339,6 +339,13 @@ public class MainActivity extends Activity {
         if (Config.linked(this) && Config.banksStale(this)) {
             fetchBanksNow();
         }
+        // Anything waiting from a failed push is tried again the moment the app is opened.
+        if (Config.linked(this) && !"[]".equals(Config.queue(this))) {
+            new Thread(() -> {
+                boolean clear = SyncJob.flushQueue(this);
+                runOnUiThread(() -> refresh(clear ? "Waiting SMS sent to Wealth." : "Some SMS still wait: Wealth could not be reached. They go as soon as it answers."));
+            }).start();
+        }
     }
 
     private void connectNow() {

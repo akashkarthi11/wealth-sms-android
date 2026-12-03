@@ -55,7 +55,8 @@ final class Sender {
             }
             if (result.retry) {
                 saveQueue(context, all.subList(index, all.size()));
-                result.text = result.text + " " + (all.size() - index) + " waiting to send.";
+                result.text = result.text + " " + (all.size() - index) + " waiting to send; retried as soon as the network is back.";
+                SyncJob.retrySoon(context);
                 return result;
             }
             // Wealth refused this batch for good (a bad message): drop it and go on.

@@ -19,7 +19,33 @@ import java.util.List;
 public class SyncJob extends JobService {
 
     private static final int JOB_ID = 11;
+    private static final int RETRY_ID = 12;
     private static final long FIRST_LOOKBACK = 24L * 60 * 60 * 1000;
+
+    // After a failed push: one run as soon as the phone has a network, backing off a minute, two, four... while Wealth stays unreachable.
+    static void retrySoon(Context context) {
+        JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (scheduler == null || !Config.linked(context)) {
+            return;
+        }
+        try {
+            scheduler.schedule(new JobInfo.Builder(RETRY_ID, new ComponentName(context, SyncJob.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setBackoffCriteria(60 * 1000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .build());
+        } catch (RuntimeException e) {
+            // Without the job the queue still goes with the next SMS, the next catch-up or the next time the app is opened.
+        }
+    }
+
+    // Sends what waits in the queue, if anything. True when nothing waits any more.
+    static boolean flushQueue(Context context) {
+        if ("[]".equals(Config.queue(context))) {
+            return true;
+        }
+        Sender.Result result = Sender.sendOrQueue(context, new ArrayList<>());
+        return result.ok || !result.retry;
+    }
 
     // Schedules (or cancels, for interval 0) the catch-up: 15 minutes and up is a periodic job Android keeps across reboots; 1 to 14 minutes is the Watcher timer, put back by BootReceiver.
     static void schedule(Context context) {
@@ -54,11 +80,17 @@ public class SyncJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
+        boolean retry = params.getJobId() == RETRY_ID;
         new Thread(() -> {
+            boolean again = false;
             try {
-                run(getApplicationContext());
+                if (retry) {
+                    again = !flushQueue(getApplicationContext());
+                } else {
+                    run(getApplicationContext());
+                }
             } finally {
-                jobFinished(params, false);
+                jobFinished(params, again);
             }
         }).start();
         return true;
@@ -109,8 +141,10 @@ public class SyncJob extends JobService {
         }
         String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(now));
         if (found.isEmpty()) {
+            // Nothing new, but anything still waiting from a failed push goes now.
+            boolean clear = flushQueue(context);
             Config.setLastSyncAt(context, now);
-            Config.setLastSync(context, "Catch-up at " + when + ": no new bank SMS.");
+            Config.setLastSync(context, "Catch-up at " + when + ": no new bank SMS." + (clear ? "" : " Earlier SMS still waiting: Wealth could not be reached."));
         } else {
             Sender.Result result = Sender.sendOrQueue(context, found);
             if (result.ok) {
