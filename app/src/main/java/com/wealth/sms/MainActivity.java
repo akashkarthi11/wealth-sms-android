@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
                 .setTitle("Before you start")
                 .setMessage("Wealth SMS reads SMS on this phone only from the bank names you choose, and sends each bank SMS to your own Wealth, where it becomes a transaction.\n\n"
                         + "An SMS from an unknown bank-style sender is checked on the phone for bank-alert wording; only its sender id is kept and offered to you. "
-                        + "The SMS text is not stored by the app or by Wealth. Nothing is shared with anyone else. You can disconnect at any time.\n\n"
+                        + "The SMS text is not stored by the app or by Wealth. An optional card can keep PhonePe, Google Pay and Paytm notification text on this phone only, if you switch it on. Nothing is shared with anyone else. You can disconnect at any time.\n\n"
                         + "Privacy policy: " + privacyUrl())
                 .setCancelable(false)
                 .setPositiveButton("I agree", (dialog, which) -> {
