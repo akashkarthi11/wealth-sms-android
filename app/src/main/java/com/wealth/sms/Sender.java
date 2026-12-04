@@ -109,7 +109,8 @@ final class Sender {
                 JSONObject counts = json.optJSONObject("result");
                 result.ok = true;
                 result.text = counts == null ? "Sent." : "Read " + counts.optInt("read") + ": " + counts.optInt("saved") + " saved, " + counts.optInt("review") + " to review, "
-                        + counts.optInt("duplicates") + " already had, " + counts.optInt("skipped") + " not bank messages.";
+                        + counts.optInt("duplicates") + " already had, " + counts.optInt("skipped") + " not bank messages."
+                        + (counts.optInt("bills") > 0 ? " " + counts.optInt("bills") + " due notices noted for Bills." : "");
                 return result;
             }
             String errorCode = json.optString("errorCode");

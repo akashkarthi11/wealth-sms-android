@@ -3,6 +3,7 @@
 A small app that sends your **bank SMS** to Wealth, so they are read into transactions like Gmail alerts.
 
 - Reads only SMS whose sender name holds one of the bank names you set (default `HDFC,SLICE`).
+- A due notice from a bank (a card bill, an EMI, an autopay) is sent too: Wealth notes it on its Bills screen instead of skipping it.
 - Sends them to `<your Wealth address>/api/sms-ingest/push` with this phone's own secret token. The token comes from **Wealth > Connections > SMS (phone app) > Connect a phone** (shown once). Wealth keeps only its hash.
 - The SMS text is never stored by the app (only a short queue of messages that could not be sent yet) or by Wealth.
 - No outside libraries: plain Android SDK, Java 17, minSdk 24.
