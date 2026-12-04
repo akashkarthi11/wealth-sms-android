@@ -6,6 +6,7 @@ A small app that sends your **bank SMS** to Wealth, so they are read into transa
 - A due notice from a bank (a card bill, an EMI, an autopay) is sent too: Wealth notes it on its Bills screen instead of skipping it.
 - Sends them to `<your Wealth address>/api/sms-ingest/push` with this phone's own secret token. The token comes from **Wealth > Connections > SMS (phone app) > Connect a phone** (shown once). Wealth keeps only its hash.
 - The SMS text is never stored by the app (only a short queue of messages that could not be sent yet) or by Wealth.
+- Optional **Payment app samples** card (off by default): after you allow Notification access and switch it on, the last 30 PhonePe, Google Pay and Paytm notifications are kept on the phone only so their wording can be copied and shared by hand. Never sent to Wealth.
 - No outside libraries: plain Android SDK, Java 17, minSdk 24.
 
 ## Use

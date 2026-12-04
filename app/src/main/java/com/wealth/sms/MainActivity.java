@@ -58,6 +58,12 @@ public class MainActivity extends Activity {
     private LinearLayout fallback;
     private EditText banks;
     private LinearLayout catchCard;
+    private LinearLayout payCard;
+    private TextView payText;
+    private Button payAccess;
+    private Button payToggle;
+    private Button payCopy;
+    private Button payClear;
     private Button sendRecent;
     private TextView last;
 
@@ -80,6 +86,7 @@ public class MainActivity extends Activity {
         root.addView(autoCard());
         root.addView(banksCard());
         root.addView(catchCard());
+        root.addView(payCard());
 
         last = Ui.text(this, "", 13, Ui.BODY, false);
         last.setPadding(0, dp(14), 0, 0);
@@ -306,6 +313,38 @@ public class MainActivity extends Activity {
         sendRecent.setOnClickListener(v -> sendRecentNow());
         catchCard.addView(sendRecent);
         return catchCard;
+    }
+
+    // Optional, off by default: keeps PhonePe, Google Pay and Paytm notification text on this phone so real samples can be shared by hand. Never sent anywhere.
+    private View payCard() {
+        payCard = Ui.card(this);
+        payCard.addView(Ui.title(this, "Payment app samples"));
+        payCard.addView(Ui.body(this, "Saves the last 30 PhonePe, Google Pay and Paytm notifications on this phone only, so their wording can be checked. Nothing is sent to Wealth or anyone else. Turn it off and clear it when done."));
+        payText = Ui.body(this, "");
+        payCard.addView(payText);
+        payAccess = Ui.primary(this, "Allow notification access");
+        payAccess.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        payCard.addView(payAccess);
+        payToggle = Ui.secondary(this, "");
+        payToggle.setOnClickListener(v -> {
+            PayNotes.setCapture(this, !PayNotes.captureOn(this));
+            refresh(null);
+        });
+        payCard.addView(payToggle);
+        payCopy = Ui.secondary(this, "Copy the saved samples");
+        payCopy.setOnClickListener(v -> {
+            android.content.ClipboardManager clip = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            clip.setPrimaryClip(android.content.ClipData.newPlainText("samples", PayNotes.export(this)));
+            refresh("Samples copied. Hide any names or account numbers before sharing them.");
+        });
+        payCard.addView(payCopy);
+        payClear = Ui.danger(this, "Clear the saved samples");
+        payClear.setOnClickListener(v -> {
+            PayNotes.clear(this);
+            refresh("Samples cleared.");
+        });
+        payCard.addView(payClear);
+        return payCard;
     }
 
     // First run: say what the app does and ask to go on before any permission is requested. Declining closes the app.
@@ -778,6 +817,16 @@ public class MainActivity extends Activity {
         autoCard.setVisibility(linked ? View.VISIBLE : View.GONE);
         banksCard.setVisibility(linked ? View.VISIBLE : View.GONE);
         catchCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        boolean payAllowed = PayNotes.hasAccess(this);
+        boolean payOn = PayNotes.captureOn(this);
+        int payCount = PayNotes.list(this).length();
+        payCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        payText.setText((payAllowed ? "Notification access is allowed. " : "Notification access is not allowed yet. ") + (payOn ? "Saving is on. " : "Saving is off. ") + payCount + " saved.");
+        payAccess.setVisibility(payAllowed ? View.GONE : View.VISIBLE);
+        payToggle.setText(payOn ? "Saving: on (tap to turn off)" : "Saving: off (tap to turn on)");
+        payToggle.setVisibility(payAllowed ? View.VISIBLE : View.GONE);
+        payCopy.setVisibility(payCount > 0 ? View.VISIBLE : View.GONE);
+        payClear.setVisibility(payCount > 0 ? View.VISIBLE : View.GONE);
 
         String banksJson = Config.wealthBanks(this).toString();
         String foundJson = Config.foundSenders(this).toString();
