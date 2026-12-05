@@ -58,6 +58,11 @@ public class MainActivity extends Activity {
     private LinearLayout fallback;
     private EditText banks;
     private LinearLayout catchCard;
+    private LinearLayout remindCard;
+    private TextView remindChip;
+    private TextView remindText;
+    private TextView remindLog;
+    private Button allowSend;
     private LinearLayout payCard;
     private TextView payText;
     private Button payAccess;
@@ -85,6 +90,7 @@ public class MainActivity extends Activity {
         root.addView(setupCard());
         root.addView(autoCard());
         root.addView(banksCard());
+        root.addView(remindersCard());
         root.addView(catchCard());
         root.addView(payCard());
 
@@ -305,6 +311,27 @@ public class MainActivity extends Activity {
         return banksCard;
     }
 
+    // Reminder SMS: whether this phone may send the ones queued in Wealth, how many went today, and the last five results.
+    private View remindersCard() {
+        remindCard = Ui.card(this);
+        LinearLayout head = Ui.row(this);
+        TextView title = Ui.title(this, "SMS reminders");
+        title.setLayoutParams(Ui.grow());
+        head.addView(title);
+        remindChip = Ui.chip(this, "", Ui.GREEN_SOFT, Ui.GREEN);
+        head.addView(remindChip);
+        remindCard.addView(head);
+        remindText = Ui.body(this, "");
+        remindCard.addView(remindText);
+        remindLog = Ui.text(this, "", 13, Ui.MUTED, false);
+        remindLog.setPadding(0, dp(8), 0, 0);
+        remindCard.addView(remindLog);
+        allowSend = Ui.primary(this, "Allow sending SMS reminders");
+        allowSend.setOnClickListener(v -> requestPermissions(new String[] { Manifest.permission.SEND_SMS }, PERMISSION_CODE));
+        remindCard.addView(allowSend);
+        return remindCard;
+    }
+
     private View catchCard() {
         catchCard = Ui.card(this);
         catchCard.addView(Ui.title(this, "Catch up"));
@@ -353,7 +380,7 @@ public class MainActivity extends Activity {
                 .setTitle("Before you start")
                 .setMessage("Wealth SMS reads SMS on this phone only from the bank names you choose, and sends each bank SMS to your own Wealth, where it becomes a transaction.\n\n"
                         + "An SMS from an unknown bank-style sender is checked on the phone for bank-alert wording; only its sender id is kept and offered to you. "
-                        + "The SMS text is not stored by the app or by Wealth. An optional card can keep PhonePe, Google Pay and Paytm notification text on this phone only, if you switch it on. Nothing is shared with anyone else. You can disconnect at any time.\n\n"
+                        + "The SMS text is not stored by the app or by Wealth. If you allow Send SMS, the app also sends the SMS reminders you queue yourself in Wealth, to the number you saved for that person, from your SIM. An optional card can keep PhonePe, Google Pay and Paytm notification text on this phone only, if you switch it on. Nothing is shared with anyone else. You can disconnect at any time.\n\n"
                         + "Privacy policy: " + privacyUrl())
                 .setCancelable(false)
                 .setPositiveButton("I agree", (dialog, which) -> {
@@ -632,7 +659,9 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         boolean readAsked = permissions.length > 0 && Manifest.permission.READ_SMS.equals(permissions[0]);
-        if (readAsked) {
+        if (permissions.length > 0 && Manifest.permission.SEND_SMS.equals(permissions[0])) {
+            refresh(Config.canSend(this) ? "SMS reminders can be sent from this phone now. Wealth is told on the next check-in." : "Sending SMS was not allowed, so reminders cannot go out from this phone.");
+        } else if (readAsked) {
             refresh(hasReadAccess() ? "Older SMS can be read now. The timed catch-up and Send the last 30 days can use them." : "Reading older SMS was not allowed. New bank SMS are still sent as they arrive; the timed catch-up cannot run.");
         } else if (permissions.length > 0 && Manifest.permission.POST_NOTIFICATIONS.equals(permissions[0])) {
             refresh(null);
@@ -817,6 +846,23 @@ public class MainActivity extends Activity {
         autoCard.setVisibility(linked ? View.VISIBLE : View.GONE);
         banksCard.setVisibility(linked ? View.VISIBLE : View.GONE);
         catchCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        remindCard.setVisibility(linked ? View.VISIBLE : View.GONE);
+        boolean canSend = Config.canSend(this);
+        chip(remindChip, canSend ? "On" : "Off", canSend ? Ui.GREEN_SOFT : Ui.RED_SOFT, canSend ? Ui.GREEN : Ui.RED);
+        remindText.setText(canSend ? "When you queue an SMS reminder in Wealth, this phone sends it from its own SIM on its next check-in (never more than " + Outbox.PER_TICK + " at a time or " + Outbox.PER_DAY + " a day). Sent today: " + Config.outToday(this) + "."
+                : "Not allowed. Allow sending to let Wealth's Remind by SMS use this phone. Nothing is sent unless you queue it in Wealth. If Android blocks the choice, open the app info, tap the three dots and choose Allow restricted settings.");
+        allowSend.setVisibility(linked && !canSend ? View.VISIBLE : View.GONE);
+        StringBuilder log = new StringBuilder();
+        org.json.JSONArray entries = Config.outLog(this);
+        for (int i = 0; i < entries.length(); i++) {
+            org.json.JSONObject entry = entries.optJSONObject(i);
+            if (entry != null) {
+                log.append(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(entry.optLong("at")))).append("  ").append(entry.optString("to")).append("  ")
+                        .append(entry.optBoolean("ok") ? "sent" : "failed: " + entry.optString("reason")).append("\n");
+            }
+        }
+        remindLog.setText(log.toString().trim());
+        remindLog.setVisibility(log.length() > 0 ? View.VISIBLE : View.GONE);
         boolean payAllowed = PayNotes.hasAccess(this);
         boolean payOn = PayNotes.captureOn(this);
         int payCount = PayNotes.list(this).length();

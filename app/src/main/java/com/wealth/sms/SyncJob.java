@@ -106,6 +106,11 @@ public class SyncJob extends JobService {
         if (!Config.linked(context)) {
             return;
         }
+        try {
+            Outbox.run(context);
+        } catch (RuntimeException e) {
+            // A reminder problem never stops the bank SMS catch-up below.
+        }
         if (context.checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
             Config.setLastSync(context, "Catch-up could not read SMS: allow reading older SMS (tap Send the last 30 days once).");
             return;

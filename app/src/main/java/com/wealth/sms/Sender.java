@@ -150,7 +150,7 @@ final class Sender {
     }
 
     // One call to Wealth with this phone's token added to the body. Returns the answer when it says ok, else null with the reason in error[0].
-    private static JSONObject call(Context context, String path, JSONObject body, String[] error) {
+    static JSONObject call(Context context, String path, JSONObject body, String[] error) {
         String server = Config.server(context);
         String token = Config.token(context);
         if (server.isEmpty() || token.isEmpty()) {

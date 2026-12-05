@@ -206,10 +206,75 @@ final class Config {
             status.put("syncMinutes", syncMinutes(context));
             status.put("lastSeen", lastSeen(context));
             status.put("lastSync", lastSync(context));
+            status.put("canSend", canSend(context));
         } catch (JSONException e) {
             return new JSONObject();
         }
         return status;
+    }
+
+    // True when the owner allowed sending SMS and the phone has a telephony radio.
+    static boolean canSend(Context context) {
+        return context.checkSelfPermission(android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && context.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY);
+    }
+
+    private static String today() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+    }
+
+    // Reminder SMS this phone started sending today (the phone's own day), against the limit of 20.
+    static int outToday(Context context) {
+        return today().equals(prefs(context).getString("outDay", "")) ? prefs(context).getInt("outCount", 0) : 0;
+    }
+
+    static void countOut(Context context) {
+        prefs(context).edit().putString("outDay", today()).putInt("outCount", outToday(context) + 1).apply();
+    }
+
+    // The last five reminder results, newest first: time, masked number, sent or the reason. Never the text or the full number.
+    static JSONArray outLog(Context context) {
+        try {
+            return new JSONArray(prefs(context).getString("outLog", "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    static void logOut(Context context, String masked, boolean ok, String reason) {
+        JSONArray next = new JSONArray();
+        try {
+            JSONObject one = new JSONObject();
+            one.put("at", System.currentTimeMillis());
+            one.put("to", masked);
+            one.put("ok", ok);
+            one.put("reason", reason == null ? "" : reason);
+            next.put(one);
+            JSONArray old = outLog(context);
+            for (int i = 0; i < old.length() && next.length() < 5; i++) {
+                next.put(old.get(i));
+            }
+        } catch (JSONException e) {
+            return;
+        }
+        prefs(context).edit().putString("outLog", next.toString()).apply();
+    }
+
+    // Results not yet told to Wealth, and the state of recent reminders (so a message taken twice is never sent twice).
+    static String outReports(Context context) {
+        return prefs(context).getString("outReports", "[]");
+    }
+
+    static void setOutReports(Context context, String json) {
+        prefs(context).edit().putString("outReports", json).apply();
+    }
+
+    static String outState(Context context) {
+        return prefs(context).getString("outState", "[]");
+    }
+
+    static void setOutState(Context context, String json) {
+        prefs(context).edit().putString("outState", json).apply();
     }
 
     static String last(Context context) {
