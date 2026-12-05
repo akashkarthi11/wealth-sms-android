@@ -11,7 +11,7 @@ A small app that sends your **bank SMS** to Wealth, so they are read into transa
 
 ## Use
 
-1. Install the APK on your Android phone (allow "install unknown apps" for your browser or file manager).
+1. Install the APK on your Android phone (allow "install unknown apps" for your browser or file manager). If the phone says **App blocked to protect your device** with no "Install anyway", see "When Play Protect blocks the install" below.
 2. In Wealth open **Connections > SMS (phone app)**, tap **Connect a phone**, copy the link (or open it on the phone and tap Open in the Wealth SMS app).
 3. Open the app, paste the code, tap **Connect**, allow SMS access.
 4. Optional: **Send the last 30 days of bank SMS**. Wealth skips any it already has.
@@ -44,5 +44,14 @@ The build keeps `wealth-sms.apk` in the release `latest`. Set `WEALTH_SMS_APP_UR
 - The app asks GitHub once a day for the newest build (a plain read of the public release notes, nothing about the phone is sent) and shows "Build N is available" with an Install button; tap the version line at the bottom to check at once.
 - First run shows a consent notice with the privacy policy (`<your Wealth>/privacy`) before any permission is asked. `RECEIVE_SMS` is asked at connect time; `READ_SMS` only when you tap **Send the last 30 days**.
 - Play Protect still warns for an SMS-reading app installed outside the Play Store. `PLAY-PROTECT-APPEAL.md` has the form and the text to send so the warning is lifted for this signing key.
+
+## When Play Protect blocks the install
+
+In India (and Singapore, Thailand, Brazil, Malaysia) Play Protect refuses, with no "Install anyway" button, any app that declares `RECEIVE_SMS`, `READ_SMS`, a notification listener or an accessibility service when it is installed from a browser, a messaging app or a file manager. This app needs the SMS permissions, so every build, release-signed or not, is refused that way. Nothing in the build can change it; the appeal above is about the warning, not this block. Two ways round it:
+
+1. **Switch scanning off for the install.** Play Store > your profile picture > Play Protect > the gear icon > switch off **Scan apps with Play Protect**. Open `wealth-sms.apk` from Downloads and install it. Switch scanning back on afterwards. (The switch is greyed out during a phone call: hang up first.)
+2. **Install over USB with adb** from a computer: `adb install -r wealth-sms.apk`. adb is not an internet source, so the rule does not apply.
+
+The installed app keeps its link and settings either way; the block only stops the install, it never removes the app.
 
 The keystore is PKCS12, so the key password is the store password (keytool ignores a separate one).

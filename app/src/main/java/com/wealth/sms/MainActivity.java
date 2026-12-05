@@ -689,7 +689,7 @@ public class MainActivity extends Activity {
 
     private void showUpdate(int latest, boolean tell) {
         boolean newer = latest > BuildConfig.VERSION_CODE;
-        updateText.setText("Build " + latest + " is available (this phone has build " + BuildConfig.VERSION_CODE + "). Installing keeps the link and settings.");
+        updateText.setText("Build " + latest + " is available (this phone has build " + BuildConfig.VERSION_CODE + "). Installing keeps the link and settings. If Play Protect blocks the install (India fraud protection, because this app reads SMS): Play Store > profile > Play Protect > settings, switch off Scan apps, open the APK from Downloads, then switch it back on.");
         updateRow.setVisibility(newer ? View.VISIBLE : View.GONE);
         if (tell) {
             refresh(latest == 0 ? "GitHub could not be reached to check for an update." : newer ? "A newer build is available, see above." : "This is the newest build (" + latest + ").");
